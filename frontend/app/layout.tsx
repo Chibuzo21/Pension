@@ -5,20 +5,17 @@ import "./globals.css";
 import { Playfair_Display, DM_Sans } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 
-// Removed Geist — DM Sans is your app font now.
-// Both fonts conflict if they share the same variable name,
-// so each gets its own: --font-sans and --font-display.
 const dmSans = DM_Sans({
   subsets: ["latin"],
   weight: ["300", "400", "500", "600"],
-  variable: "--font-sans", // → Tailwind font-sans utility
+  variable: "--font-sans",
   display: "swap",
 });
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
   weight: ["700", "900"],
-  variable: "--font-display", // → Tailwind font-display utility
+  variable: "--font-display",
   display: "swap",
 });
 
