@@ -1,11 +1,13 @@
 import { v } from "convex/values";
-import { mutation, query, action } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
+import { requireAdmin, requirePensionerAccess, requireUser } from "./lib/authorization";
 
 // ── Documents ──────────────────────────────────────────────────────
 
 export const getForPensioner = query({
   args: { pensionerId: v.id("pensioners") },
   handler: async (ctx, { pensionerId }) => {
+    await requirePensionerAccess(ctx, pensionerId);
     const docs = await ctx.db
       .query("documents")
       .withIndex("by_pensioner", (q) => q.eq("pensionerId", pensionerId))
@@ -23,6 +25,7 @@ export const getForPensioner = query({
 export const generateUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
+    await requireUser(ctx);
     return ctx.storage.generateUploadUrl();
   },
 });
@@ -44,6 +47,8 @@ export const saveDocument = mutation({
     uploadedBy: v.id("users"),
   },
   handler: async (ctx, args) => {
+    const actor = await requirePensionerAccess(ctx, args.pensionerId);
+    if (actor._id !== args.uploadedBy) throw new Error("Forbidden");
     const id = await ctx.db.insert("documents", args);
     await ctx.db.insert("auditLogs", {
       userId: args.uploadedBy,
@@ -62,6 +67,8 @@ export const deleteDocument = mutation({
     deletedBy: v.id("users"),
   },
   handler: async (ctx, { documentId, deletedBy }) => {
+    const actor = await requireAdmin(ctx);
+    if (actor._id !== deletedBy) throw new Error("Forbidden");
     const doc = await ctx.db.get(documentId);
     if (!doc) throw new Error("Document not found");
 
@@ -94,6 +101,8 @@ export const insert = mutation({
     uploadedBy: v.id("users"),
   },
   handler: async (ctx, args) => {
+    const actor = await requirePensionerAccess(ctx, args.pensionerId);
+    if (actor._id !== args.uploadedBy) throw new Error("Forbidden");
     const id = await ctx.db.insert("documents", args);
 
     await ctx.db.insert("auditLogs", {
@@ -111,6 +120,7 @@ export const insert = mutation({
 export const listByPensioner = query({
   args: { pensionerId: v.id("pensioners") },
   handler: async (ctx, { pensionerId }) => {
+    await requirePensionerAccess(ctx, pensionerId);
     return ctx.db
       .query("documents")
       .withIndex("by_pensioner", (q) => q.eq("pensionerId", pensionerId))

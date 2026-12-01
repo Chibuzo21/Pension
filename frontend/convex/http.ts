@@ -1,6 +1,6 @@
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
-import { api } from "./_generated/api";
+import { internal } from "./_generated/api";
 
 const http = httpRouter();
 
@@ -16,6 +16,10 @@ http.route({
 
     if (!svixId || !svixTimestamp || !svixSignature) {
       return new Response("Missing svix headers", { status: 400 });
+    }
+    const timestampSeconds = Number(svixTimestamp);
+    if (!Number.isFinite(timestampSeconds) || Math.abs(Date.now() / 1000 - timestampSeconds) > 300) {
+      return new Response("Webhook timestamp expired", { status: 401 });
     }
 
     const webhookSecret = process.env.CLERK_WEBHOOK_SECRET;
@@ -94,10 +98,8 @@ http.route({
         | "pensioner"
         | undefined;
 
-      console.log("👤 Processing:", { clerkId, email, role });
-
       try {
-        const convexUserId = await ctx.runMutation(api.users.upsertFromClerk, {
+        const convexUserId = await ctx.runMutation(internal.users.upsertFromClerkInternal, {
           clerkId,
           email,
           username,
@@ -118,11 +120,11 @@ http.route({
         request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
         undefined;
 
-      const convexUser = await ctx.runQuery(api.users.getByClerkId, {
+      const convexUser = await ctx.runQuery(internal.users.getByClerkIdInternal, {
         clerkId,
       });
 
-      await ctx.runMutation(api.users.insertAuditLog, {
+      await ctx.runMutation(internal.users.insertAuditLogInternal, {
         userId: convexUser?._id,
         username: convexUser?.username,
         action: "LOGIN",
@@ -134,11 +136,11 @@ http.route({
     if (type === "session.removed" || type === "session.ended") {
       const clerkId = data.user_id;
 
-      const convexUser = await ctx.runQuery(api.users.getByClerkId, {
+      const convexUser = await ctx.runQuery(internal.users.getByClerkIdInternal, {
         clerkId,
       });
 
-      await ctx.runMutation(api.users.insertAuditLog, {
+      await ctx.runMutation(internal.users.insertAuditLogInternal, {
         userId: convexUser?._id,
         username: convexUser?.username,
         action: "LOGOUT",

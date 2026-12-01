@@ -1,36 +1,25 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BPMLVS Pension Management
 
-## Getting Started
+Next.js application for pensioner registration, self-service, biometric verification, death claims, and administrative review. The app uses Clerk for sign-in, Convex for data and file storage, and a Python FastAPI service for biometric inference.
 
-First, run the development server:
+## Local setup
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Copy `.env.example` to `.env.local` and fill in the Clerk, Convex, and biometric service values.
+2. In the Clerk dashboard, create a JWT template named `convex` for Convex authentication.
+3. Set `CLERK_JWT_ISSUER_DOMAIN` in the Convex deployment environment to the issuer URL for the same Clerk instance. Use the production issuer for production and the development issuer for development.
+4. Configure the Clerk webhook to call the Convex `/api/clerk-webhook` endpoint and set its signing secret in Convex.
+5. Install the frontend dependencies and run `npm run dev` from this directory.
+6. Start the Python service from the repository root with `backend/start.ps1`, or use `npm run dev:api` from this directory. Use the same `BIOMETRIC_SERVICE_API_KEY` in both services.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The biometric service requires `BIOMETRIC_SERVICE_API_KEY` for enrollment, verification, and debug routes. Set `ALLOWED_ORIGINS` to the exact frontend origin only when a browser needs to call a public service route such as `/phrases`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Main scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `npm run dev` starts the Next.js development server.
+- `npm run build` creates the production build.
+- `npm run lint` checks the frontend source.
+- `npm run dev:api` starts the local FastAPI biometric service.
 
-## Learn More
+## Deployment notes
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Set production Clerk keys and the production `CLERK_JWT_ISSUER_DOMAIN` together. Configure the matching Convex deployment, webhook secret, Resend key, biometric service URL, and service API key in the hosting environment. Never expose `BIOMETRIC_SERVICE_API_KEY`, `CLERK_SECRET_KEY`, or `CLERK_WEBHOOK_SECRET` through a `NEXT_PUBLIC_` variable.

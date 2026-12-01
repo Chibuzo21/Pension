@@ -9,9 +9,13 @@ import { getErrorMessage } from "@/lib/errors";
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
 
 export async function POST(req: NextRequest) {
-  const { userId, sessionClaims } = await auth();
+  const { userId, sessionClaims, getToken } = await auth();
   if (!userId)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const convexToken = await getToken({ template: "convex" });
+  if (!convexToken) return NextResponse.json({ error: "Could not verify session" }, { status: 401 });
+  convex.setAuth(convexToken);
 
   const { pensionerId, encoding, referencePhotoStorageId, force } =
     (await req.json()) as {

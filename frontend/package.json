@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "setup:pages": "node create-pages.js",
-    "dev:api": "py -3.11 -m uvicorn speaker_service.main:app --host 0.0.0.0 --port 8001"
+    "dev:api": "py -3.11 -m uvicorn main:app --app-dir ../backend --host 0.0.0.0 --port 8000"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.0.8",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCurrentPensioner } from "@/lib/useCurrentPensioner";
+import { useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,6 +17,7 @@ import { BiometricStatusCard } from "@/components/portal/BiometricStatusCard";
 import { useConvexUser } from "@/lib/useConvexUser";
 import { DeathReportCard } from "@/components/portal/DeathReportCard";
 import { NextOfKinCard } from "@/components/portal/NextOfKinCard";
+import { Button } from "@/components/ui/button";
 
 const OVERDUE_MS = 37 * 24 * 60 * 60 * 1000;
 
@@ -38,12 +39,14 @@ function DashboardSkeleton() {
 }
 
 export default function PensionerPortalPage() {
-  const { convexUser, pensionerId, isLoaded } = useConvexUser();
-  const {
-    pensioner,
-    isLoaded: pensionerLoaded,
-    isLinked,
-  } = useCurrentPensioner();
+  const [currentTime] = useState(() => Date.now());
+  const { isLoaded, pensionerId, syncFailed, retrySync } = useConvexUser();
+  const pensioner = useQuery(
+    api.pensioners.getById,
+    pensionerId ? { id: pensionerId } : "skip",
+  );
+  const pensionerLoaded = isLoaded && (!pensionerId || pensioner !== undefined);
+  const isLinked = !!pensionerId;
 
   const verifications = useQuery(
     api.verification.getForPensioner,
@@ -51,12 +54,27 @@ export default function PensionerPortalPage() {
   );
 
   const lastVerification = verifications?.[0] ?? null;
+
   const isOverdue =
     !lastVerification ||
     new Date(lastVerification.verificationDate) <
-      new Date(Date.now() - OVERDUE_MS);
+      new Date(currentTime - OVERDUE_MS);
 
   if (!isLoaded || !pensionerLoaded) return <DashboardSkeleton />;
+
+  if (syncFailed) {
+    return (
+      <div className='max-w-lg mx-auto px-4 py-16 text-center space-y-4'>
+        <h1 className='text-lg font-semibold text-[#001a08]'>
+          Your portal is taking longer than expected
+        </h1>
+        <p className='text-sm text-muted-foreground'>
+          We could not load your account details. Please try again.
+        </p>
+        <Button onClick={retrySync}>Try again</Button>
+      </div>
+    );
+  }
 
   return (
     <div className='max-w-2xl mx-auto px-4 py-5 space-y-4 min-w-0'>

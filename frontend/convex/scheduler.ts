@@ -1,10 +1,10 @@
 import { internalAction, internalMutation } from "./_generated/server";
-import { api } from "./_generated/api";
+import { internal } from "./_generated/api";
 
 export const sendWeeklyComplianceReport = internalAction({
   args: {},
   handler: async (ctx) => {
-    const stats = await ctx.runQuery(api.pensioners.getStats, {});
+    const stats = await ctx.runQuery(internal.pensioners.getStatsInternal, {});
     console.log(
       `[Scheduler] Weekly compliance: ${stats.complianceRate}% verified this month. ` +
         `Total: ${stats.total}, Active: ${stats.active}`,
@@ -15,7 +15,7 @@ export const sendWeeklyComplianceReport = internalAction({
 export const flagOverduePensioners = internalAction({
   args: {},
   handler: async (ctx) => {
-    const overdue = await ctx.runQuery(api.verification.getOverdue, {
+    const overdue = await ctx.runQuery(internal.verification.getOverdueInternal, {
       daysThreshold: 37,
     });
 

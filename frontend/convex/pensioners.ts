@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
-import { Id } from "./_generated/dataModel";
+import { internalQuery, mutation, query } from "./_generated/server";
 import { paginationOptsValidator } from "convex/server";
+import { requireAdmin, requirePensionerAccess, requireStaff } from "./lib/authorization";
 
 // ── Queries ────────────────────────────────────────────────────────
 
@@ -12,6 +12,7 @@ export const list = query({
     biometricLevel: v.optional(v.string()),
   },
   handler: async (ctx, { paginationOpts, status, biometricLevel }) => {
+    await requireStaff(ctx);
     let q = ctx.db.query("pensioners").order("desc");
 
     if (status) {
@@ -24,6 +25,15 @@ export const list = query({
           ),
         )
         .order("desc");
+    }
+
+    if (biometricLevel) {
+      q = q.filter((filter) =>
+        filter.eq(
+          filter.field("biometricLevel"),
+          biometricLevel as "L0" | "L1" | "L2" | "L3",
+        ),
+      );
     }
 
     const page = await q.paginate(paginationOpts);
@@ -48,6 +58,7 @@ export const list = query({
 export const getMdaCompliance = query({
   args: { daysThreshold: v.optional(v.number()) },
   handler: async (ctx, { daysThreshold = 37 }) => {
+    await requireStaff(ctx);
     const pensioners = await ctx.db.query("pensioners").collect();
     const cutoff = Date.now() - daysThreshold * 24 * 60 * 60 * 1000;
 
@@ -90,6 +101,7 @@ export const search = query({
     status: v.optional(v.string()),
   },
   handler: async (ctx, { query: searchQuery, status }) => {
+    await requireStaff(ctx);
     if (!searchQuery.trim()) {
       return ctx.db.query("pensioners").order("desc").take(50);
     }
@@ -115,6 +127,7 @@ export const search = query({
 export const getById = query({
   args: { id: v.id("pensioners") },
   handler: async (ctx, { id }) => {
+    await requirePensionerAccess(ctx, id);
     const pensioner = await ctx.db.get(id);
     if (!pensioner) return null;
 
@@ -161,6 +174,7 @@ export const getByPensionId = query({
 export const getStats = query({
   args: {},
   handler: async (ctx) => {
+    await requireStaff(ctx);
     const all = await ctx.db.query("pensioners").collect();
     const total = all.length;
     const active = all.filter((p) => p.status === "active").length;
@@ -205,9 +219,37 @@ export const getStats = query({
   },
 });
 
+export const getStatsInternal = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const records = await ctx.db.query("pensioners").collect();
+    const recent = await ctx.db.query("verifications")
+      .withIndex("by_date", (q) => q.gte("verificationDate", new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()))
+      .collect();
+    const active = records.filter((p) => p.status === "active").length;
+    const verifiedThisMonth = recent.filter((v) => v.status === "VERIFIED").length;
+    return {
+      total: records.length,
+      active,
+      deceased: records.filter((p) => p.status === "deceased").length,
+      suspended: records.filter((p) => p.status === "suspended").length,
+      flagged: records.filter((p) => p.status === "flagged").length,
+      biometric: {
+        l3: records.filter((p) => p.biometricLevel === "L3").length,
+        l1l2: records.filter((p) => p.biometricLevel === "L1" || p.biometricLevel === "L2").length,
+        l0: records.filter((p) => p.biometricLevel === "L0").length,
+      },
+      verifiedThisMonth,
+      failedThisMonth: recent.filter((v) => v.status === "FAILED").length,
+      complianceRate: active > 0 ? Math.round((verifiedThisMonth / active) * 100) : 0,
+    };
+  },
+});
+
 export const getByEmail = query({
   args: { email: v.string() },
   handler: async (ctx, { email }) => {
+    await requireStaff(ctx);
     return await ctx.db
       .query("pensioners")
       .filter((q) => q.eq(q.field("email"), email))
@@ -221,6 +263,7 @@ export const linkUser = mutation({
     userId: v.id("users"),
   },
   handler: async (ctx, { pensionerId, userId }) => {
+    await requireAdmin(ctx);
     const pensioner = await ctx.db.get(pensionerId);
     await ctx.db.patch(pensionerId, { userId });
 
@@ -277,6 +320,8 @@ export const create = mutation({
     searchText: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const actor = await requireStaff(ctx);
+    if (actor._id !== args.createdByUserId) throw new Error("Forbidden");
     const existing = await ctx.db
       .query("pensioners")
       .withIndex("by_pensionId", (q) => q.eq("pensionId", args.pensionId))
@@ -345,6 +390,11 @@ export const selfRegister = mutation({
     ),
   },
   handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Unauthenticated");
+    const actor = await ctx.db.query("users").withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject)).unique();
+    if (!actor?.isActive || actor.role !== "pensioner" || actor._id !== args.userId) throw new Error("Forbidden");
+    if (actor.pensionerId) throw new Error("This account is already linked to a pensioner record");
     const {
       userId,
       isDeceased,
@@ -470,6 +520,8 @@ export const update = mutation({
     updatedByUserId: v.id("users"),
   },
   handler: async (ctx, { id, updatedByUserId, ...fields }) => {
+    const actor = await requireStaff(ctx);
+    if (actor._id !== updatedByUserId) throw new Error("Forbidden");
     await ctx.db.patch(id, fields);
     await ctx.db.insert("auditLogs", {
       userId: updatedByUserId,
@@ -494,6 +546,8 @@ export const updateStatus = mutation({
     reason: v.optional(v.string()),
   },
   handler: async (ctx, { id, status, updatedByUserId, reason }) => {
+    const actor = await requireStaff(ctx);
+    if (actor._id !== updatedByUserId) throw new Error("Forbidden");
     const pensioner = await ctx.db.get(id);
     if (!pensioner) throw new Error("Pensioner not found");
 
@@ -526,6 +580,8 @@ export const updateBiometric = mutation({
     updatedByUserId: v.optional(v.id("users")),
   },
   handler: async (ctx, { id, updatedByUserId, ...biometricFields }) => {
+    const actor = await requirePensionerAccess(ctx, id);
+    if (updatedByUserId && actor._id !== updatedByUserId) throw new Error("Forbidden");
     await ctx.db.patch(id, biometricFields);
     await ctx.db.insert("auditLogs", {
       userId: updatedByUserId,
@@ -552,6 +608,8 @@ export const upsertNextOfKin = mutation({
     updatedByUserId: v.id("users"),
   },
   handler: async (ctx, { updatedByUserId, ...args }) => {
+    const actor = await requirePensionerAccess(ctx, args.pensionerId);
+    if (actor._id !== updatedByUserId) throw new Error("Forbidden");
     const existing = await ctx.db
       .query("nextOfKin")
       .withIndex("by_pensioner", (q) => q.eq("pensionerId", args.pensionerId))
@@ -592,6 +650,7 @@ export const updateProfile = mutation({
     accountNumber: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requirePensionerAccess(ctx, args.pensionerId);
     const { pensionerId, ...fields } = args;
 
     // Strip undefined values so we don't overwrite existing data with nulls

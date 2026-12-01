@@ -28,7 +28,10 @@ export async function POST(req: NextRequest) {
 
     const res = await fetch(`${SPEAKER_SERVICE}/enrol/face`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Service-Token": process.env.BIOMETRIC_SERVICE_API_KEY ?? "",
+      },
       body: JSON.stringify({ image_list: list }),
     });
 
@@ -71,7 +74,10 @@ export async function POST(req: NextRequest) {
 
   const res = await fetch(`${SPEAKER_SERVICE}/verify/face`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Service-Token": process.env.BIOMETRIC_SERVICE_API_KEY ?? "",
+    },
     body: JSON.stringify({
       frames: frameList,
       reference_embedding: referenceEmbedding,

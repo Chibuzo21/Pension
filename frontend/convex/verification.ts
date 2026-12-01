@@ -1,12 +1,13 @@
 import { v } from "convex/values";
-import { mutation, query, action } from "./_generated/server";
-import { api } from "./_generated/api";
+import { internalQuery, mutation, query } from "./_generated/server";
+import { requireAdmin, requirePensionerAccess, requireStaff } from "./lib/authorization";
 
 // ── Queries ────────────────────────────────────────────────────────
 
 export const getRecent = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, { limit = 10 }) => {
+    await requireStaff(ctx);
     const verifications = await ctx.db
       .query("verifications")
       .order("desc")
@@ -24,6 +25,7 @@ export const getRecent = query({
 export const getForPensioner = query({
   args: { pensionerId: v.id("pensioners") },
   handler: async (ctx, { pensionerId }) => {
+    await requirePensionerAccess(ctx, pensionerId);
     return ctx.db
       .query("verifications")
       .withIndex("by_pensioner", (q) => q.eq("pensionerId", pensionerId))
@@ -35,6 +37,7 @@ export const getForPensioner = query({
 export const getOverdue = query({
   args: { daysThreshold: v.optional(v.number()) },
   handler: async (ctx, { daysThreshold = 37 }) => {
+    await requireStaff(ctx);
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - daysThreshold);
     const cutoffStr = cutoff.toISOString();
@@ -61,9 +64,23 @@ export const getOverdue = query({
   },
 });
 
+export const getOverdueInternal = internalQuery({
+  args: { daysThreshold: v.optional(v.number()) },
+  handler: async (ctx, { daysThreshold = 37 }) => {
+    const cutoff = new Date(Date.now() - daysThreshold * 24 * 60 * 60 * 1000).toISOString();
+    const active = await ctx.db.query("pensioners").withIndex("by_status", (q) => q.eq("status", "active")).collect();
+    const overdue = await Promise.all(active.map(async (p) => {
+      const latest = await ctx.db.query("verifications").withIndex("by_pensioner", (q) => q.eq("pensionerId", p._id)).order("desc").first();
+      return !latest || latest.verificationDate < cutoff ? { ...p, lastVerification: latest } : null;
+    }));
+    return overdue.filter((p): p is NonNullable<typeof p> => p !== null);
+  },
+});
+
 export const getMonthlyCompliance = query({
   args: {},
   handler: async (ctx) => {
+    await requireStaff(ctx);
     const months: {
       month: string;
       failed: number;
@@ -132,6 +149,8 @@ export const recordVerification = mutation({
     ipAddress: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const actor = await requirePensionerAccess(ctx, args.pensionerId);
+    if (args.officerId && actor._id !== args.officerId) throw new Error("Forbidden");
     const id = await ctx.db.insert("verifications", {
       fullName: args.fullName,
       pensionerId: args.pensionerId,
@@ -148,10 +167,12 @@ export const recordVerification = mutation({
       verificationDate: new Date().toISOString(),
     });
 
-    await ctx.db.patch(args.pensionerId, {
-      lastVerifiedAt: Date.now(),
-      missedVerificationCount: 0, // reset the counter on successful verification
-    });
+    if (args.status === "VERIFIED") {
+      await ctx.db.patch(args.pensionerId, {
+        lastVerifiedAt: Date.now(),
+        missedVerificationCount: 0,
+      });
+    }
     await ctx.db.insert("auditLogs", {
       userId: args.officerId,
       action: `VERIFICATION_${args.status}`,
@@ -180,6 +201,8 @@ export const overrideVerification = mutation({
     ctx,
     { verificationId, newStatus, reason, overriddenByUserId },
   ) => {
+    const actor = await requireAdmin(ctx);
+    if (actor._id !== overriddenByUserId) throw new Error("Forbidden");
     const verification = await ctx.db.get(verificationId);
     if (!verification) throw new Error("Verification not found");
 
@@ -187,6 +210,12 @@ export const overrideVerification = mutation({
       status: newStatus,
       overrideReason: reason,
     });
+    if (newStatus === "VERIFIED" || newStatus === "MANUAL_OVERRIDE") {
+      await ctx.db.patch(verification.pensionerId, {
+        lastVerifiedAt: Date.now(),
+        missedVerificationCount: 0,
+      });
+    }
 
     await ctx.db.insert("auditLogs", {
       userId: overriddenByUserId,
@@ -203,6 +232,7 @@ export const overrideVerification = mutation({
 export const getThisMonthVerification = query({
   args: { pensionerId: v.id("pensioners") },
   handler: async (ctx, { pensionerId }) => {
+    await requirePensionerAccess(ctx, pensionerId);
     const now = new Date();
     // Start of current month in UTC
     const monthStart = new Date(

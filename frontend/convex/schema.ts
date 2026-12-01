@@ -229,6 +229,12 @@ export default defineSchema({
     attemptedAt: v.string(),
   }).index("by_ip", ["ipAddress"]),
 
+  ninVerificationAttempts: defineTable({
+    nextOfKinId: v.id("nextOfKin"),
+    attemptedAt: v.number(),
+    succeeded: v.boolean(),
+  }).index("by_nextOfKin", ["nextOfKinId", "attemptedAt"]),
+
   correctionRequests: defineTable({
     pensionerId: v.id("pensioners"),
     submittedByUserId: v.optional(v.id("users")), // the pensioner's user record

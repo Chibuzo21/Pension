@@ -47,7 +47,6 @@ export interface NokInfo {
   _id: Id<"nextOfKin">;
   fullName: string;
   relationship: string;
-  phone: string;
 }
 
 interface ConfirmFormValues {
@@ -58,7 +57,7 @@ interface ConfirmFormValues {
 interface ConfirmStepProps {
   pensioner: PensionerInfo;
   nokList: NokInfo[];
-  onNext: (nokId: string) => void;
+  onNext: (nokId: string, nin: string) => void;
   onBack: () => void;
 }
 
@@ -184,7 +183,7 @@ export function ConfirmStep({
         nextOfKinId: nokId as Id<"nextOfKin">,
         nin: nin.trim(),
       });
-      onNext(nokId);
+      onNext(nokId, nin.trim());
     } catch (err) {
       // Surface the server-side NIN mismatch error directly under the NIN field
       setError("nin", {

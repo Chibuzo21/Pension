@@ -1,7 +1,8 @@
 import { v } from "convex/values";
-import { query, mutation, action } from "./_generated/server";
+import { query, internalMutation, action } from "./_generated/server";
 import { Resend } from "resend";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import { requirePensionerAccess } from "./lib/authorization";
 
 // Query to fetch notifications
 // ── Notifications ──────────────────────────────────────────────────
@@ -9,6 +10,7 @@ import { api } from "./_generated/api";
 export const getForPensioner = query({
   args: { pensionerId: v.id("pensioners") },
   handler: async (ctx, { pensionerId }) => {
+    await requirePensionerAccess(ctx, pensionerId);
     return ctx.db
       .query("notifications")
       .withIndex("by_pensioner", (q) => q.eq("pensionerId", pensionerId))
@@ -24,6 +26,10 @@ export const sendBulkReminders = action({
     sentByUserId: v.id("users"),
   },
   handler: async (ctx, { pensionerIds, message, sentByUserId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Unauthenticated");
+    const actor = await ctx.runQuery(api.users.getMe, {});
+    if (!actor?.isActive || (actor.role !== "admin" && actor.role !== "officer") || actor._id !== sentByUserId) throw new Error("Forbidden");
     const resend = new Resend(process.env.RESEND_API_KEY);
     const results = { sent: 0, failed: 0 };
 
@@ -59,7 +65,7 @@ export const sendBulkReminders = action({
         });
 
         // 3. Record the notification in the DB
-        await ctx.runMutation(api.notifications.recordNotification, {
+        await ctx.runMutation(internal.notifications.recordNotification, {
           pensionerId,
           type: "OVERDUE_REMINDER",
           status: "SENT",
@@ -71,7 +77,7 @@ export const sendBulkReminders = action({
         console.error(`Failed to send reminder for ${pensionerId}:`, err);
 
         // Record the failure too
-        await ctx.runMutation(api.notifications.recordNotification, {
+        await ctx.runMutation(internal.notifications.recordNotification, {
           pensionerId,
           type: "OVERDUE_REMINDER",
           status: "FAILED",
@@ -85,7 +91,7 @@ export const sendBulkReminders = action({
     return results;
   },
 });
-export const recordNotification = mutation({
+export const recordNotification = internalMutation({
   args: {
     pensionerId: v.id("pensioners"),
     type: v.union(

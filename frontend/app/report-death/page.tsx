@@ -6,6 +6,7 @@ import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
 import { Loader2, FileText } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/errors";
 import { uploadToConvex } from "@/lib/uploadToConvex";
@@ -15,7 +16,6 @@ import { LookupStep } from "@/components/report-death/steps/LookupStep";
 import { ConfirmStep } from "@/components/report-death/steps/ConfirmStep";
 import {
   DetailsStep,
-  type DetailsFormValues,
 } from "@/components/report-death/steps/DetailsStep";
 import { DoneStep } from "@/components/report-death/steps/DoneStep";
 
@@ -23,6 +23,7 @@ export default function ReportDeathPage() {
   const [step, setStep] = useState<Step>("lookup");
   const [pensionId, setPensionId] = useState<string | null>(null);
   const [selectedNokId, setSelectedNokId] = useState("");
+  const [verifiedNin, setVerifiedNin] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submittedPensionerName, setSubmittedPensionerName] = useState("");
 
@@ -38,17 +39,12 @@ export default function ReportDeathPage() {
   );
 
   const submitDeathClaim = useMutation(api.nextOfKin.submitDeathClaim);
-  const generateUploadUrl = useMutation(api.storage.generateUploadUrl);
+  const generateDeathClaimUploadUrl = useMutation(api.storage.generateDeathClaimUploadUrl);
 
   const notFound = pensionId && lookupResult === null;
   const pensioner = lookupResult ?? null;
 
   // app/report-death/page.tsx — replace handleSubmitClaim and add the mutation
-
-  // 1. Add this mutation at the top of ReportDeathPage alongside submitDeathClaim:
-  //    const generateUploadUrl = useMutation(api.storage.generateUploadUrl);
-
-  // 2. Replace handleSubmitClaim with this:
 
   async function handleSubmitClaim({
     dateOfDeath,
@@ -67,13 +63,18 @@ export default function ReportDeathPage() {
       if (file) {
         deathCertificateStorageId = await uploadToConvex(
           file,
-          generateUploadUrl,
+          () => generateDeathClaimUploadUrl({
+            pensionerId: pensioner._id,
+            nextOfKinId: selectedNokId as Id<"nextOfKin">,
+            nin: verifiedNin,
+          }),
         );
       }
 
       await submitDeathClaim({
         pensionerId: pensioner._id,
         claimedByNextOfKinId: selectedNokId as Id<"nextOfKin">,
+        claimedByNin: verifiedNin,
         deathCertificateStorageId,
         // No submittedByUserId — public submission, NIN was verified at step 2
         notes,
@@ -89,16 +90,14 @@ export default function ReportDeathPage() {
     }
   }
 
-  // 3. Add this import at the top of the file:
-  //    import { uploadToConvex } from "@/lib/uploadToConvex";
-
   function handleLookupFound(id: string) {
     setPensionId(id);
     setStep("confirm");
   }
 
-  function handleConfirmNext(nokId: string) {
+  function handleConfirmNext(nokId: string, nin: string) {
     setSelectedNokId(nokId);
+    setVerifiedNin(nin);
     setStep("details");
   }
 
@@ -106,6 +105,7 @@ export default function ReportDeathPage() {
     setStep("lookup");
     setPensionId(null);
     setSelectedNokId("");
+    setVerifiedNin("");
   }
 
   return (
@@ -123,6 +123,13 @@ export default function ReportDeathPage() {
             State Pension Management System
           </p>
         </div>
+        <Link
+          href='/overview'
+          className='ml-auto inline-flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-xs font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white'
+        >
+          <span aria-hidden='true'>←</span>
+          Back to main page
+        </Link>
       </div>
 
       <div className='flex-1 flex items-start justify-center px-4 py-10'>

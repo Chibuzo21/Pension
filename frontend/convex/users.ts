@@ -1,11 +1,15 @@
 import { v } from "convex/values";
-import { action, mutation, query } from "./_generated/server";
+import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { requireAdmin } from "./lib/authorization";
+import { api } from "./_generated/api";
 
 // ── Users ──────────────────────────────────────────────────────────
 //convex/users.ts
 export const getByClerkId = query({
   args: { clerkId: v.string() },
   handler: async (ctx, { clerkId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity || identity.subject !== clerkId) throw new Error("Forbidden");
     return ctx.db
       .query("users")
       .withIndex("by_clerkId", (q) => q.eq("clerkId", clerkId))
@@ -16,6 +20,7 @@ export const getByClerkId = query({
 export const list = query({
   args: {},
   handler: async (ctx) => {
+    await requireAdmin(ctx);
     return ctx.db.query("users").order("desc").collect();
   },
 });
@@ -25,12 +30,13 @@ export const upsertFromClerk = mutation({
     clerkId: v.string(),
     email: v.string(),
     username: v.string(),
-
-    role: v.optional(
-      v.union(v.literal("admin"), v.literal("officer"), v.literal("pensioner")),
-    ),
+    role: v.optional(v.union(v.literal("admin"), v.literal("officer"), v.literal("pensioner"))),
   },
   handler: async (ctx, { clerkId, email, username, role }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity || identity.subject !== clerkId) throw new Error("Forbidden");
+    const trustedRole = (identity as typeof identity & { metadata?: { role?: "admin" | "officer" | "pensioner" } }).metadata?.role;
+    if (role && role !== trustedRole) throw new Error("Forbidden");
     const existing = await ctx.db
       .query("users")
       .withIndex("by_clerkId", (q) => q.eq("clerkId", clerkId))
@@ -40,9 +46,8 @@ export const upsertFromClerk = mutation({
       await ctx.db.patch(existing._id, {
         email,
         username,
-
+        ...(trustedRole ? { role: trustedRole } : {}),
         lastLogin: new Date().toISOString(), // 👈 string, matches schema
-        ...(role ? { role } : {}),
       });
       return existing._id;
     }
@@ -52,11 +57,29 @@ export const upsertFromClerk = mutation({
       email,
       username,
 
-      role: role ?? "pensioner",
+      // Staff roles only come from the signed Clerk JWT or webhook.
+      role: trustedRole ?? "pensioner",
       isActive: true,
       lastLogin: new Date().toISOString(), // 👈 string, matches schema
     });
     return userId;
+  },
+});
+
+export const upsertFromClerkInternal = internalMutation({
+  args: {
+    clerkId: v.string(),
+    email: v.string(),
+    username: v.string(),
+    role: v.optional(v.union(v.literal("admin"), v.literal("officer"), v.literal("pensioner"))),
+  },
+  handler: async (ctx, { clerkId, email, username, role }) => {
+    const existing = await ctx.db.query("users").withIndex("by_clerkId", (q) => q.eq("clerkId", clerkId)).unique();
+    if (existing) {
+      await ctx.db.patch(existing._id, { email, username, ...(role ? { role } : {}) });
+      return existing._id;
+    }
+    return ctx.db.insert("users", { clerkId, email, username, role: role ?? "pensioner", isActive: true });
   },
 });
 export const updateRole = mutation({
@@ -70,6 +93,8 @@ export const updateRole = mutation({
     updatedByUserId: v.id("users"),
   },
   handler: async (ctx, { userId, role, updatedByUserId }) => {
+    const actor = await requireAdmin(ctx);
+    if (actor._id !== updatedByUserId) throw new Error("Forbidden");
     const user = await ctx.db.get(userId);
     if (!user) throw new Error("User not found");
 
@@ -90,6 +115,8 @@ export const toggleActive = mutation({
     updatedByUserId: v.id("users"),
   },
   handler: async (ctx, { userId, updatedByUserId }) => {
+    const actor = await requireAdmin(ctx);
+    if (actor._id !== updatedByUserId) throw new Error("Forbidden");
     const user = await ctx.db.get(userId);
     if (!user) throw new Error("User not found");
 
@@ -112,6 +139,8 @@ export const linkToPensioner = mutation({
     updatedByUserId: v.id("users"),
   },
   handler: async (ctx, { userId, pensionerId, updatedByUserId }) => {
+    const actor = await requireAdmin(ctx);
+    if (actor._id !== updatedByUserId) throw new Error("Forbidden");
     await ctx.db.patch(userId, { pensionerId, role: "pensioner" });
     await ctx.db.insert("auditLogs", {
       userId: updatedByUserId,
@@ -128,6 +157,7 @@ export const linkToPensioner = mutation({
 export const getAuditLogs = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, { limit = 100 }) => {
+    await requireAdmin(ctx);
     const logs = await ctx.db.query("auditLogs").order("desc").take(limit);
 
     return Promise.all(
@@ -150,6 +180,7 @@ export const insertAuditLog = mutation({
     details: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     return ctx.db.insert("auditLogs", args);
   },
 });
@@ -168,7 +199,10 @@ export const getMe = query({
 // convex/users.ts
 export const syncRoleToClerk = action({
   args: { clerkId: v.string(), role: v.string() },
-  handler: async (_, { clerkId, role }) => {
+  handler: async (ctx, { clerkId, role }) => {
+    const actor = await ctx.runQuery(api.users.getMe, {});
+    if (!actor?.isActive || actor.role !== "admin") throw new Error("Forbidden");
+    if (!["admin", "officer", "pensioner"].includes(role)) throw new Error("Invalid role");
     const res = await fetch(
       `https://api.clerk.com/v1/users/${clerkId}/metadata`,
       {
@@ -190,9 +224,24 @@ export const syncRoleToClerk = action({
 export const getByPensionerId = query({
   args: { pensionerId: v.id("pensioners") },
   handler: async (ctx, { pensionerId }) => {
+    await requireAdmin(ctx);
     return await ctx.db
       .query("users")
       .withIndex("by_pensionerId", (q) => q.eq("pensionerId", pensionerId))
       .first();
   },
+});
+
+export const getByClerkIdInternal = internalQuery({
+  args: { clerkId: v.string() },
+  handler: async (ctx, { clerkId }) => ctx.db.query("users").withIndex("by_clerkId", (q) => q.eq("clerkId", clerkId)).unique(),
+});
+
+export const insertAuditLogInternal = internalMutation({
+  args: {
+    userId: v.optional(v.id("users")), username: v.optional(v.string()), action: v.string(),
+    entityType: v.optional(v.string()), entityId: v.optional(v.string()),
+    ipAddress: v.optional(v.string()), details: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => ctx.db.insert("auditLogs", args),
 });

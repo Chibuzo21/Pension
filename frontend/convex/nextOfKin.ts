@@ -1,5 +1,8 @@
 import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
+import { requirePensionerAccess, requireStaff } from "./lib/authorization";
+import { validateNextOfKinNin } from "./lib/ninValidation";
 
 // ─── Queries ─────────────────────────────────────────────────────────────────
 
@@ -7,6 +10,7 @@ import { mutation, query } from "./_generated/server";
 export const getByPensioner = query({
   args: { pensionerId: v.id("pensioners") },
   handler: async (ctx, { pensionerId }) => {
+    await requirePensionerAccess(ctx, pensionerId);
     return await ctx.db
       .query("nextOfKin")
       .filter((q) => q.eq(q.field("pensionerId"), pensionerId))
@@ -19,7 +23,10 @@ export const getByPensioner = query({
 export const getById = query({
   args: { id: v.id("nextOfKin") },
   handler: async (ctx, { id }) => {
-    return await ctx.db.get(id);
+    const record = await ctx.db.get(id);
+    if (!record) return null;
+    await requirePensionerAccess(ctx, record.pensionerId);
+    return record;
   },
 });
 
@@ -36,6 +43,7 @@ export const getAllDeathClaims = query({
     ),
   },
   handler: async (ctx, { status }) => {
+    await requireStaff(ctx);
     const claims = await ctx.db.query("deathClaims").order("desc").collect();
 
     const filtered = status
@@ -54,7 +62,7 @@ export const getAllDeathClaims = query({
         const sid = claim.deathCertificateStorageId;
         if (sid && sid !== "no_cert" && sid !== "pending_upload") {
           try {
-            deathCertificateUrl = await ctx.storage.getUrl(sid as any);
+            deathCertificateUrl = await ctx.storage.getUrl(sid as Id<"_storage">);
           } catch {
             // Invalid storage ID — treat as no cert
           }
@@ -81,6 +89,7 @@ export const getAllDeathClaims = query({
 export const getDormantPensioners = query({
   args: {},
   handler: async (ctx) => {
+    await requireStaff(ctx);
     return await ctx.db
       .query("pensioners")
       .filter((q) => q.eq(q.field("status"), "dormant"))
@@ -93,6 +102,7 @@ export const getDormantPensioners = query({
 export const getDeceasedPensioners = query({
   args: {},
   handler: async (ctx) => {
+    await requireStaff(ctx);
     return await ctx.db
       .query("pensioners")
       .filter((q) => q.eq(q.field("status"), "deceased"))
@@ -115,6 +125,8 @@ export const addNextOfKin = mutation({
     address: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const actor = await requirePensionerAccess(ctx, args.pensionerId);
+    if (actor._id !== args.addedByUserId) throw new Error("Forbidden");
     const pensioner = await ctx.db.get(args.pensionerId);
     if (!pensioner) throw new Error("Pensioner not found");
 
@@ -146,6 +158,9 @@ export const updateNextOfKin = mutation({
   handler: async (ctx, { id, ...fields }) => {
     const existing = await ctx.db.get(id);
     if (!existing) throw new Error("NOK record not found");
+    const actor = await requirePensionerAccess(ctx, existing.pensionerId);
+    if (actor.role === "pensioner" && fields.isVerified !== undefined) throw new Error("Forbidden");
+    if (actor.role === "pensioner" && fields.nin !== undefined) throw new Error("NIN changes require staff review");
     await ctx.db.patch(id, fields);
   },
 });
@@ -154,6 +169,9 @@ export const updateNextOfKin = mutation({
 export const removeNextOfKin = mutation({
   args: { id: v.id("nextOfKin") },
   handler: async (ctx, { id }) => {
+    const existing = await ctx.db.get(id);
+    if (!existing) return;
+    await requirePensionerAccess(ctx, existing.pensionerId);
     await ctx.db.delete(id);
   },
 });
@@ -166,6 +184,8 @@ export const reviewDeathClaim = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, { claimId, decision, reviewedByUserId, notes }) => {
+    const actor = await requireStaff(ctx);
+    if (actor._id !== reviewedByUserId) throw new Error("Forbidden");
     const claim = await ctx.db.get(claimId);
     if (!claim) throw new Error("Claim not found");
     if (claim.status !== "pending") throw new Error("Claim already reviewed");
@@ -178,7 +198,6 @@ export const reviewDeathClaim = mutation({
     });
 
     if (decision === "approved") {
-      const pensioner = await ctx.db.get(claim.pensionerId);
       await ctx.db.patch(claim.pensionerId, {
         status: "deceased",
         deathConfirmedByUserId: reviewedByUserId,
@@ -203,6 +222,7 @@ export const submitDeathClaim = mutation({
   args: {
     pensionerId: v.id("pensioners"),
     claimedByNextOfKinId: v.id("nextOfKin"),
+    claimedByNin: v.optional(v.string()),
     deathCertificateStorageId: v.string(),
     submittedByUserId: v.optional(v.id("users")), // undefined for public portal submissions
     notes: v.optional(v.string()),
@@ -218,16 +238,27 @@ export const submitDeathClaim = mutation({
     if (!nok) throw new Error("Next of kin record not found");
     if (nok.pensionerId !== args.pensionerId)
       throw new Error("Next of kin does not belong to this pensioner");
+    const pendingClaim = await ctx.db
+      .query("deathClaims")
+      .filter((q) => q.and(q.eq(q.field("pensionerId"), args.pensionerId), q.eq(q.field("status"), "pending")))
+      .first();
+    if (pendingClaim) throw new Error("A death claim is already pending review");
 
     // ── NIN verification for public (unauthenticated) submissions ────────────
     // Officers submitting on behalf of NOK are trusted (submittedByUserId present)
     // Public submitters must prove they know the NOK's registered NIN
-    if (!args.submittedByUserId) {
+    if (args.submittedByUserId) {
+      const actor = await requireStaff(ctx);
+      if (actor._id !== args.submittedByUserId) throw new Error("Forbidden");
+    } else {
       // NOK has no NIN on record — cannot verify, reject the public submission
       if (!nok.nin) {
         throw new Error(
           "This next of kin has no NIN on record. Please visit your local pension office in person to submit this claim.",
         );
+      }
+      if (!args.claimedByNin || !(await validateNextOfKinNin(ctx, args.claimedByNextOfKinId, args.claimedByNin))) {
+        throw new Error("NIN verification is required before submitting this claim");
       }
     }
 
@@ -265,6 +296,8 @@ export const markDeceased = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const actor = await requireStaff(ctx);
+    if (actor._id !== args.confirmedByUserId) throw new Error("Forbidden");
     const pensioner = await ctx.db.get(args.pensionerId);
     if (!pensioner) throw new Error("Pensioner not found");
 
@@ -294,6 +327,8 @@ export const markIncapacitated = mutation({
     updatedByUserId: v.id("users"),
   },
   handler: async (ctx, { pensionerId, reason, updatedByUserId }) => {
+    const actor = await requireStaff(ctx);
+    if (actor._id !== updatedByUserId) throw new Error("Forbidden");
     await ctx.db.patch(pensionerId, {
       status: "incapacitated",
       incapacitationReason: reason,
@@ -316,6 +351,8 @@ export const reinstateToActive = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, { pensionerId, reinstatedByUserId, notes }) => {
+    const actor = await requireStaff(ctx);
+    if (actor._id !== reinstatedByUserId) throw new Error("Forbidden");
     await ctx.db.patch(pensionerId, {
       status: "active",
       missedVerificationCount: 0,
@@ -342,7 +379,6 @@ export const listForPensioner = query({
       _id: n._id,
       fullName: n.fullName,
       relationship: n.relationship,
-      phone: n.phone,
     }));
   },
 });
@@ -365,7 +401,7 @@ export const verifyNokNin = mutation({
         "No NIN is on record for this next of kin. Please visit your local pension office in person to submit this claim.",
       );
     }
-    if (args.nin.trim() !== nok.nin.trim()) {
+    if (!(await validateNextOfKinNin(ctx, args.nextOfKinId, args.nin))) {
       throw new Error(
         "NIN does not match our records. Please check and try again, or contact your pension office.",
       );

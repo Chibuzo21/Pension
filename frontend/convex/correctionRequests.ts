@@ -2,6 +2,7 @@
 
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { requireAdmin, requirePensionerAccess, requireStaff } from "./lib/authorization";
 
 const FIELD_LABELS: Record<string, string> = {
   fullName: "Full Name",
@@ -23,6 +24,7 @@ export const list = query({
     ),
   },
   handler: async (ctx, { status }) => {
+    await requireStaff(ctx);
     const base = status
       ? ctx.db
           .query("correctionRequests")
@@ -47,6 +49,7 @@ export const list = query({
 export const getForPensioner = query({
   args: { pensionerId: v.id("pensioners") },
   handler: async (ctx, { pensionerId }) => {
+    await requirePensionerAccess(ctx, pensionerId);
     const rows = await ctx.db
       .query("correctionRequests")
       .withIndex("by_pensioner", (q) => q.eq("pensionerId", pensionerId))
@@ -68,6 +71,7 @@ export const getForPensioner = query({
 export const pendingCount = query({
   args: {},
   handler: async (ctx) => {
+    await requireStaff(ctx);
     const rows = await ctx.db
       .query("correctionRequests")
       .withIndex("by_status", (q) => q.eq("status", "pending"))
@@ -80,6 +84,7 @@ export const pendingCount = query({
 export const getMyRequests = query({
   args: { pensionerId: v.id("pensioners") },
   handler: async (ctx, { pensionerId }) => {
+    await requirePensionerAccess(ctx, pensionerId);
     return ctx.db
       .query("correctionRequests")
       .withIndex("by_pensioner", (q) => q.eq("pensionerId", pensionerId))
@@ -100,6 +105,7 @@ export const submit = mutation({
     supportingNote: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const actor = await requirePensionerAccess(ctx, args.pensionerId);
     const pensioner = await ctx.db.get(args.pensionerId);
     if (!pensioner) throw new Error("Pensioner not found");
 
@@ -128,7 +134,7 @@ export const submit = mutation({
 
     const id = await ctx.db.insert("correctionRequests", {
       pensionerId: args.pensionerId,
-      submittedByUserId: args.submittedByUserId,
+      submittedByUserId: actor._id,
       field: args.field,
       currentValue,
       requestedValue: args.requestedValue.trim(),
@@ -138,7 +144,7 @@ export const submit = mutation({
 
     // Audit log
     await ctx.db.insert("auditLogs", {
-      userId: args.submittedByUserId,
+      userId: actor._id,
       action: "CORRECTION_REQUESTED",
       entityType: "pensioner",
       entityId: args.pensionerId,
@@ -157,6 +163,8 @@ export const approve = mutation({
     reviewNote: v.optional(v.string()),
   },
   handler: async (ctx, { requestId, reviewedByUserId, reviewNote }) => {
+    const actor = await requireAdmin(ctx);
+    if (actor._id !== reviewedByUserId) throw new Error("Forbidden");
     const req = await ctx.db.get(requestId);
     if (!req) throw new Error("Request not found");
     if (req.status !== "pending") throw new Error("Request already reviewed");
@@ -194,6 +202,8 @@ export const reject = mutation({
     reviewNote: v.string(), // required for rejection
   },
   handler: async (ctx, { requestId, reviewedByUserId, reviewNote }) => {
+    const actor = await requireAdmin(ctx);
+    if (actor._id !== reviewedByUserId) throw new Error("Forbidden");
     const req = await ctx.db.get(requestId);
     if (!req) throw new Error("Request not found");
     if (req.status !== "pending") throw new Error("Request already reviewed");
