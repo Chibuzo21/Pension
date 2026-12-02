@@ -6,6 +6,7 @@ import { ComplianceTrendChart } from "@/components/dashboard/ComplianceTrendChar
 import { BiometricLevelChart } from "@/components/dashboard/BiometricLevelChart";
 import { RecentVerificationsTable } from "@/components/dashboard/RecentVerificationsTable";
 import { RecentAuditLogs } from "@/components/dashboard/RecentAuditLogs";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function AdminDashboardPage() {
   const stats = useQuery(api.pensioners.getStats);
@@ -40,18 +41,21 @@ export default function AdminDashboardPage() {
         <SC
           label='Total Pensioners'
           val={s?.total}
+          loading={stats === undefined}
           change='↑ 312 new this month'
           up
         />
         <SC
           label='Verified This Month'
           val={s?.verifiedThisMonth}
+          loading={stats === undefined}
           change={`${s?.complianceRate ?? 0}% compliance`}
           v='gold'
         />
         <SC
           label='Ghost Suspects Flagged'
           val={s?.flagged}
+          loading={stats === undefined}
           change='↓ From pre-BPMLVS'
           v='red'
           dn
@@ -59,6 +63,7 @@ export default function AdminDashboardPage() {
         <SC
           label='Monthly Savings'
           val={`₦${s?.verifiedThisMonth ? Math.round(s.verifiedThisMonth * 0.015) : 0}M`}
+          loading={stats === undefined}
           change='↑ Ghost elimination'
           up
           v='teal'
@@ -70,6 +75,7 @@ export default function AdminDashboardPage() {
         <SC
           label='Active Pensioners'
           val={s?.active}
+          loading={stats === undefined}
           change={
             s?.total
               ? `${Math.round((s.active / s.total) * 100)}% of total`
@@ -80,6 +86,7 @@ export default function AdminDashboardPage() {
         <SC
           label='Multi-Modal L3 Enrolled'
           val={s?.biometric?.l3}
+          loading={stats === undefined}
           change='↑ Full face+voice'
           up
           v='gold'
@@ -87,6 +94,7 @@ export default function AdminDashboardPage() {
         <SC
           label='Face Only L1'
           val={s?.biometric?.l1l2}
+          loading={stats === undefined}
           change='↓ Needs upgrade'
           v='orange'
         />
@@ -102,7 +110,11 @@ export default function AdminDashboardPage() {
             <span className='text-[10px] text-(--muted)'>Last 6 months</span>
           </div>
           <div className='p-3.5 h-43.75'>
-            <ComplianceTrendChart data={monthlyTrend ?? []} />
+            {monthlyTrend === undefined ? (
+              <Skeleton className='h-full w-full' />
+            ) : (
+              <ComplianceTrendChart data={monthlyTrend} />
+            )}
           </div>
         </div>
         <div className='bg-white border border-mist rounded-[11px] shadow-sm overflow-hidden'>
@@ -110,6 +122,9 @@ export default function AdminDashboardPage() {
             <div className='text-xs font-bold text-ink'>🎯 Compliance</div>
           </div>
           <div className='flex flex-col items-center p-3.5'>
+            {stats === undefined ? (
+              <Skeleton className='mb-2 h-28 w-28 rounded-full' />
+            ) : (
             <div
               className='w-27.5 h-27.5 rounded-full flex items-center justify-center mb-2'
               style={
@@ -126,6 +141,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             </div>
+            )}
             <div className='font-bold text-xs mb-0.5'>
               {new Date().toLocaleDateString("en-NG", {
                 month: "short",
@@ -142,12 +158,24 @@ export default function AdminDashboardPage() {
 
       {/* Bottom row */}
       <div className='grid lg:grid-cols-2 gap-3'>
-        <RecentVerificationsTable verifications={recentV ?? []} />
+        {recentV === undefined ? (
+          <div className='rounded-[11px] border border-mist bg-white p-4 space-y-3'>
+            <Skeleton className='h-5 w-44' />
+            {Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className='h-10 w-full' />)}
+          </div>
+        ) : <RecentVerificationsTable verifications={recentV} />}
         <div className='flex flex-col gap-3'>
-          <BiometricLevelChart
-            data={s?.biometric ?? { l3: 0, l1l2: 0, l0: 0 }}
-          />
-          <RecentAuditLogs logs={auditLogs ?? []} />
+          {stats === undefined ? (
+            <div className='rounded-[11px] border border-mist bg-white p-4 space-y-3'>
+              <Skeleton className='h-5 w-40' /><Skeleton className='h-36 w-full' />
+            </div>
+          ) : <BiometricLevelChart data={s?.biometric ?? { l3: 0, l1l2: 0, l0: 0 }} />}
+          {auditLogs === undefined ? (
+            <div className='rounded-[11px] border border-mist bg-white p-4 space-y-3'>
+              <Skeleton className='h-5 w-36' />
+              {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className='h-8 w-full' />)}
+            </div>
+          ) : <RecentAuditLogs logs={auditLogs} />}
         </div>
       </div>
     </div>
@@ -161,6 +189,7 @@ function SC({
   v,
   up,
   dn,
+  loading,
 }: {
   label: string;
   val?: number | string | null;
@@ -168,13 +197,14 @@ function SC({
   v?: string;
   up?: boolean;
   dn?: boolean;
+  loading?: boolean;
 }) {
   const display = typeof val === "number" ? val.toLocaleString() : (val ?? "—");
   return (
     <div className={`sc ${v ?? ""}`}>
       <div className='sc-lbl'>{label}</div>
-      <div className='sc-val'>{display}</div>
-      {change && (
+      <div className='sc-val'>{loading ? <Skeleton className='mt-1 h-7 w-20' /> : display}</div>
+      {change && !loading && (
         <div className={`sc-chg ${up ? "up" : dn ? "dn" : ""}`}>{change}</div>
       )}
     </div>

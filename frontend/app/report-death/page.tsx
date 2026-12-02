@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/errors";
 import { uploadToConvex } from "@/lib/uploadToConvex";
+import NavPills from "@/components/layout/NavPills";
 
 import { StepBar, type Step } from "@/components/report-death/StepBar";
 import { LookupStep } from "@/components/report-death/steps/LookupStep";
@@ -109,7 +110,7 @@ export default function ReportDeathPage() {
   }
 
   return (
-    <div className='min-h-screen bg-[#f6f9f6] flex flex-col'>
+    <div className='min-h-screen bg-[#f6f9f6] flex flex-col pb-24'>
       {/* Top bar */}
       <div className='bg-[#001407] px-6 py-4 flex items-center gap-3'>
         <div className='w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center'>
@@ -221,6 +222,7 @@ export default function ReportDeathPage() {
           </p>
         </div>
       </div>
+      <NavPills />
     </div>
   );
 }
