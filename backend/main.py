@@ -1,4 +1,5 @@
 import os
+import secrets
 import io
 import base64
 import asyncio
@@ -12,7 +13,7 @@ import inflect
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List
@@ -102,10 +103,18 @@ app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("ALLOWED_ORIGINS", "*").split(","),
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", "").split(",") if origin.strip()],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-Service-Token"],
 )
+
+
+async def require_service_token(x_service_token: str | None = Header(default=None)):
+    expected = os.getenv("BIOMETRIC_SERVICE_API_KEY")
+    if not expected:
+        raise HTTPException(status_code=503, detail="Biometric service is not configured")
+    if not x_service_token or not secrets.compare_digest(x_service_token, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized")
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -396,7 +405,7 @@ def _encode_voice_sync(audio_list: list[str]):
     return embeddings
 
 
-@app.post("/enrol/voice")
+@app.post("/enrol/voice", dependencies=[Depends(require_service_token)])
 async def enrol_voice(req: EnrolRequest):
     if not req.audio_list:
         raise HTTPException(status_code=400, detail="No audio provided")
@@ -414,7 +423,7 @@ async def enrol_voice(req: EnrolRequest):
     return {"embedding": avg.tolist(), "samples_used": len(embeddings)}
 
 
-@app.post("/verify/voice")
+@app.post("/verify/voice", dependencies=[Depends(require_service_token)])
 async def verify_voice(req: VerifyVoiceRequest):
     if req.phrase_index < 0 or req.phrase_index >= len(VERIFY_PHRASES):
         raise HTTPException(status_code=400, detail="Invalid phrase_index")
@@ -511,7 +520,7 @@ def _enrol_face_sync(image_list: list[str]):
     return embeddings
 
 
-@app.post("/enrol/face")
+@app.post("/enrol/face", dependencies=[Depends(require_service_token)])
 async def enrol_face(req: EnrolFaceRequest):
     if not req.image_list:
         raise HTTPException(status_code=400, detail="No images provided")
@@ -527,7 +536,7 @@ async def enrol_face(req: EnrolFaceRequest):
     return {"embedding": avg.tolist(), "samples_used": len(embeddings)}
 
 
-@app.post("/verify/face")
+@app.post("/verify/face", dependencies=[Depends(require_service_token)])
 async def verify_face(req: VerifyFaceRequest):
     if not req.frames or len(req.frames) < 5:
         raise HTTPException(status_code=400, detail="At least 5 frames required")
@@ -570,7 +579,7 @@ async def verify_face(req: VerifyFaceRequest):
 # DEBUG ENDPOINTS — remove before production
 # ═══════════════════════════════════════════════════════════════════════════
 
-@app.post("/debug/face")
+@app.post("/debug/face", dependencies=[Depends(require_service_token)])
 async def debug_face(req: VerifyFaceRequest):
     results       = []
     all_landmarks = []
@@ -626,7 +635,7 @@ async def debug_face(req: VerifyFaceRequest):
     }
 
 
-@app.post("/debug/landmarks")
+@app.post("/debug/landmarks", dependencies=[Depends(require_service_token)])
 async def debug_landmarks(req: VerifyFaceRequest):
     img   = base64_to_image(req.frames[0])
     faces = face_app.get(img)

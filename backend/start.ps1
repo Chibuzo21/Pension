@@ -1,3 +1,5 @@
+Set-Location $PSScriptRoot
+
 # Activate venv
 .\venv311\Scripts\Activate.ps1
 
