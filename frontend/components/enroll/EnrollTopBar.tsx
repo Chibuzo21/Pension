@@ -3,7 +3,8 @@ import { Button } from "../ui/button";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Doc, Id } from "@/convex/_generated/dataModel";
+import { Id } from "@/convex/_generated/dataModel";
+import type { SafePensioner } from "@/types/safePensioner";
 
 const levelColor: Record<string, string> = {
   L0: "bg-slate-100 text-slate-600",
@@ -15,7 +16,7 @@ export default function EnrollTopBar({
   pensioner,
   pensionerId,
 }: {
-  pensioner: Doc<"pensioners">;
+  pensioner: SafePensioner;
   pensionerId: Id<"pensioners">;
 }) {
   return (

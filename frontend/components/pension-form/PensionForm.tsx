@@ -60,20 +60,14 @@ export function PensionerForm({
             <p className='text-sm text-muted-foreground mt-0.5'>{subtitle}</p>
           )}
         </div>
-
-        <Button
-          type='submit'
-          size='sm'
-          className='ml-auto text-white py-2 px-4'
-          disabled={busy}>
-          {isSubmitting && (
-            <Loader2 className='h-3.5 w-3.5 mr-1.5 animate-spin' />
-          )}
-          {mode === "create" ? "Save Pensioner" : "Save Changes"}
-        </Button>
       </div>
 
       {/* ── Sections ── */}
+      {mode === "edit" && (
+        <p className='rounded-lg border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground'>
+          For privacy, saved NIN, BVN, account numbers, and next-of-kin NINs are hidden. Leave these fields blank to keep them unchanged.
+        </p>
+      )}
       <PersonalSection />
       <ServiceSection />
       <FinancialSection />

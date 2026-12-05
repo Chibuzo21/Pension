@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/errors";
-import { Doc, Id } from "@/convex/_generated/dataModel";
+import { Id } from "@/convex/_generated/dataModel";
+import type { SafePensioner } from "@/types/safePensioner";
 
 type Stage = "camera" | "capturing" | "preview" | "saving" | "done";
 
@@ -16,7 +17,7 @@ const FRAME_MS = 200; // ms between frames
 
 interface Props {
   pensionerId: Id<"pensioners">;
-  pensioner: Doc<"pensioners">;
+  pensioner: SafePensioner;
   onDone?: () => void;
 }
 

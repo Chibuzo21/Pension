@@ -20,6 +20,7 @@ import { useStatusChangeAction } from "@/lib/useStatusActions";
 import { useConvexUser } from "@/lib/useConvexUser";
 import { DeathClaimTrigger } from "@/components/pensioner-[id]/DeathClaimDialog";
 import { usePensionerProfile } from "@/lib/usePensionerProfile";
+import { AdminFaceReview } from "@/components/pensioner-[id]/AdminFaceReview";
 
 /* ── Inner (has access to context) ──────────────────── */
 function PensionerDetailInner() {
@@ -33,7 +34,7 @@ function PensionerDetailInner() {
   const [statusAction, setStatusAction] = useState<StatusAction | null>(null);
   const [statusNotes, setStatusNotes] = useState("");
   const [dateOfDeath, setDateOfDeath] = useState("");
-  const { convexUserId } = useConvexUser();
+  const { convexUserId, isAdmin } = useConvexUser();
   const { saving: statusSaving, handleConfirm } = useStatusChangeAction(
     id,
     convexUserId,
@@ -101,6 +102,14 @@ function PensionerDetailInner() {
 
         {/* Right sidebar */}
         <BiometricsCard pensioner={pensioner} level={level} />
+        {isAdmin && (
+          <AdminFaceReview
+            pensionerId={pensioner._id}
+            fullName={pensioner.fullName}
+            hasReferencePhoto={pensioner.hasReferencePhoto}
+            faceReviewStatus={pensioner.faceReviewStatus}
+          />
+        )}
         <DeathClaimTrigger
           nokList={nokList}
           isDeceased={isDeceased}

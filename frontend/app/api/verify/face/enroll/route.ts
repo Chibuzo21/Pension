@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
       );
 
     // Guard against silent overwrite
-    if (pensioner.faceEncoding && !force) {
+    if (pensioner.hasFace && !force) {
       return NextResponse.json(
         {
           error: "Face already enrolled. Pass force=true to re-enrol.",
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const hasVoice = !!pensioner.voiceEncoding;
+    const hasVoice = pensioner.hasVoice;
     const newLevel = hasVoice ? "L3" : "L1";
 
     await convex.mutation(api.pensioners.updateBiometric, {

@@ -58,7 +58,7 @@ export default function EnrolVoicePage() {
         await updateBiometric({
           id: selectedId as Id<"pensioners">,
           voiceEncoding: JSON.stringify(data.embedding),
-          biometricLevel: !!pensioner?.faceEncoding ? "L3" : "L1",
+          biometricLevel: pensioner?.hasFace ? "L3" : "L1",
           updatedByUserId: convexUserId!,
         });
 

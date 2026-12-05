@@ -18,6 +18,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       position='top-center'
       offset='70px'
       theme={theme as ToasterProps["theme"]}
+      richColors
       className='toaster group'
       icons={{
         success: <CircleCheckIcon className='size-4' />,
@@ -28,9 +29,21 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
+          "--normal-bg": "rgb(var(--popover))",
+          "--normal-text": "rgb(var(--popover-foreground))",
+          "--normal-border": "rgb(var(--border))",
+          "--success-bg": "color-mix(in srgb, var(--g1) 9%, white)",
+          "--success-text": "var(--g1)",
+          "--success-border": "var(--mist)",
+          "--error-bg": "color-mix(in srgb, var(--red) 8%, white)",
+          "--error-text": "var(--red)",
+          "--error-border": "color-mix(in srgb, var(--red) 24%, white)",
+          "--warning-bg": "color-mix(in srgb, var(--gold) 13%, white)",
+          "--warning-text": "var(--g3)",
+          "--warning-border": "color-mix(in srgb, var(--gold) 32%, white)",
+          "--info-bg": "color-mix(in srgb, var(--g1) 6%, white)",
+          "--info-text": "var(--g2)",
+          "--info-border": "var(--mist)",
           "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }

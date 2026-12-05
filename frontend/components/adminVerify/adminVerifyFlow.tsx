@@ -6,15 +6,16 @@ import { ResultCard } from "@/components/portal-verify/ResultCard";
 import { ModalityStatusBar } from "@/components/portal-verify/ModalityStatusBar";
 import { UserCheck, Loader2, Shield, AlertTriangle } from "lucide-react";
 import { Doc } from "@/convex/_generated/dataModel";
+import type { SafePensioner } from "@/types/safePensioner";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 export function AdminVerifyFlow({
   pensioner,
 }: {
-  pensioner: Doc<"pensioners">;
+  pensioner: SafePensioner;
 }) {
-  const hasFace = !!pensioner.faceEncoding;
-  const hasVoice = !!pensioner.voiceEncoding;
+  const hasFace = pensioner.hasFace;
+  const hasVoice = pensioner.hasVoice;
 
   const {
     expired,

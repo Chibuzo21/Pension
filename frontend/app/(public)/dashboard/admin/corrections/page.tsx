@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/lib/useConvexUser";
@@ -14,6 +14,7 @@ import {
   Loader2,
   AlertTriangle,
   Clock,
+  Eye,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -67,6 +68,7 @@ type RequestRow = {
   field: string;
   currentValue?: string;
   requestedValue: string;
+  valuesHidden?: boolean;
   supportingNote?: string;
   status: Status;
   reviewNote?: string;
@@ -84,12 +86,33 @@ function ReviewPanel({
   request: RequestRow;
   onClose: () => void;
 }) {
-  const { convexUserId } = useConvexUser();
+  const { convexUserId, isAdmin } = useConvexUser();
   const approveReq = useMutation(api.correctionRequests.approve);
   const rejectReq = useMutation(api.correctionRequests.reject);
+  const revealReq = useMutation(api.correctionRequests.revealValues);
 
   const [note, setNote] = useState("");
+  const [revealedValues, setRevealedValues] = useState<{
+    currentValue: string;
+    requestedValue: string;
+  } | null>(null);
+  const [revealing, setRevealing] = useState(false);
   const [acting, setActing] = useState<"approve" | "reject" | null>(null);
+
+  useEffect(() => {
+    setRevealedValues(null);
+  }, [request._id]);
+
+  async function revealSensitiveValues() {
+    setRevealing(true);
+    try {
+      setRevealedValues(await revealReq({ requestId: request._id as any }));
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Could not reveal the identifier"));
+    } finally {
+      setRevealing(false);
+    }
+  }
 
   const cfg = STATUS_CFG[request.status];
   const isPending = request.status === "pending";
@@ -192,7 +215,7 @@ function ReviewPanel({
                   Current
                 </p>
                 <p className='font-mono text-[11px] text-[--muted-foreground]'>
-                  {request.currentValue || "—"}
+                  {revealedValues?.currentValue ?? request.currentValue ?? (request.valuesHidden ? "••••••••••••" : "—")}
                 </p>
               </div>
               <div className='px-3 py-2.5'>
@@ -200,11 +223,25 @@ function ReviewPanel({
                   Requested
                 </p>
                 <p className='font-mono text-[11px] font-bold text-[--ink]'>
-                  {request.requestedValue}
+                  {revealedValues?.requestedValue ?? request.requestedValue}
                 </p>
               </div>
             </div>
           </div>
+          {request.valuesHidden && !revealedValues && isAdmin && (
+            <Button
+              size='sm'
+              variant='outline'
+              className='mt-2'
+              disabled={revealing}
+              onClick={revealSensitiveValues}>
+              {revealing ? <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' /> : <Eye className='mr-1.5 h-3.5 w-3.5' />}
+              Reveal ID values for this review
+            </Button>
+          )}
+          {request.valuesHidden && !revealedValues && !isAdmin && (
+            <p className='mt-2 text-[10px] text-muted-foreground'>Only an admin can reveal identifier values.</p>
+          )}
         </div>
 
         {/* Pensioner note */}

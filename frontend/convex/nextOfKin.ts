@@ -11,11 +11,16 @@ export const getByPensioner = query({
   args: { pensionerId: v.id("pensioners") },
   handler: async (ctx, { pensionerId }) => {
     await requirePensionerAccess(ctx, pensionerId);
-    return await ctx.db
+    const records = await ctx.db
       .query("nextOfKin")
       .filter((q) => q.eq(q.field("pensionerId"), pensionerId))
       .order("desc")
       .collect();
+    return records.map(({ nin, bvn, ...record }) => ({
+      ...record,
+      hasNin: Boolean(nin),
+      hasBvn: Boolean(bvn),
+    }));
   },
 });
 
@@ -26,7 +31,8 @@ export const getById = query({
     const record = await ctx.db.get(id);
     if (!record) return null;
     await requirePensionerAccess(ctx, record.pensionerId);
-    return record;
+    const { nin, bvn, ...safeRecord } = record;
+    return { ...safeRecord, hasNin: Boolean(nin), hasBvn: Boolean(bvn) };
   },
 });
 
@@ -90,11 +96,22 @@ export const getDormantPensioners = query({
   args: {},
   handler: async (ctx) => {
     await requireStaff(ctx);
-    return await ctx.db
+    const records = await ctx.db
       .query("pensioners")
       .filter((q) => q.eq(q.field("status"), "dormant"))
       .order("desc")
       .collect();
+    return records.map((p) => ({
+      _id: p._id,
+      pensionId: p.pensionId,
+      fullName: p.fullName,
+      status: p.status,
+      lastMda: p.lastMda,
+      phone: p.phone,
+      email: p.email,
+      lastVerifiedAt: p.lastVerifiedAt,
+      missedVerificationCount: p.missedVerificationCount,
+    }));
   },
 });
 
@@ -103,11 +120,19 @@ export const getDeceasedPensioners = query({
   args: {},
   handler: async (ctx) => {
     await requireStaff(ctx);
-    return await ctx.db
+    const records = await ctx.db
       .query("pensioners")
       .filter((q) => q.eq(q.field("status"), "deceased"))
       .order("desc")
       .collect();
+    return records.map((p) => ({
+      _id: p._id,
+      pensionId: p.pensionId,
+      fullName: p.fullName,
+      status: p.status,
+      dateOfDeath: p.dateOfDeath,
+      lastMda: p.lastMda,
+    }));
   },
 });
 
@@ -159,9 +184,14 @@ export const updateNextOfKin = mutation({
     const existing = await ctx.db.get(id);
     if (!existing) throw new Error("NOK record not found");
     const actor = await requirePensionerAccess(ctx, existing.pensionerId);
+    if (actor.role !== "admin" && fields.nin !== undefined)
+      throw new Error("NIN changes require admin review");
     if (actor.role === "pensioner" && fields.isVerified !== undefined) throw new Error("Forbidden");
     if (actor.role === "pensioner" && fields.nin !== undefined) throw new Error("NIN changes require staff review");
-    await ctx.db.patch(id, fields);
+    const safeFields = Object.fromEntries(
+      Object.entries(fields).filter(([, value]) => value !== undefined),
+    );
+    await ctx.db.patch(id, safeFields);
   },
 });
 

@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-
-// api/verify/face/route
-const SPEAKER_SERVICE =
-  process.env.SPEAKER_SERVICE_URL ?? "http://localhost:8000/";
+import { getBiometricServiceUrl } from "@/lib/biometricService";
 
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
   if (!userId)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const speakerService = getBiometricServiceUrl();
+  if (!speakerService) {
+    return NextResponse.json(
+      { error: "Biometric service is not configured" },
+      { status: 503 },
+    );
+  }
 
   const body = await req.json();
   const {
@@ -26,7 +31,7 @@ export async function POST(req: NextRequest) {
     if (list.length === 0)
       return NextResponse.json({ error: "Missing image" }, { status: 400 });
 
-    const res = await fetch(`${SPEAKER_SERVICE}/enrol/face`, {
+    const res = await fetch(`${speakerService}/enrol/face`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -72,7 +77,7 @@ export async function POST(req: NextRequest) {
       { status: 422 },
     );
 
-  const res = await fetch(`${SPEAKER_SERVICE}/verify/face`, {
+  const res = await fetch(`${speakerService}/verify/face`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

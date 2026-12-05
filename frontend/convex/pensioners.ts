@@ -1,9 +1,46 @@
 import { v } from "convex/values";
 import { internalQuery, mutation, query } from "./_generated/server";
 import { paginationOptsValidator } from "convex/server";
-import { requireAdmin, requirePensionerAccess, requireStaff } from "./lib/authorization";
+import type { Doc, Id } from "./_generated/dataModel";
+import {
+  requireAdmin,
+  requirePensionerAccess,
+  requireStaff,
+} from "./lib/authorization";
 
 // ── Queries ────────────────────────────────────────────────────────
+
+/** Keep identity numbers and biometric templates out of general UI queries. */
+function toSafePensioner<T extends Doc<"pensioners">>(pensioner: T) {
+  const {
+    bvn,
+    nin,
+    accountNumber,
+    faceEncoding,
+    faceEmbedding,
+    voiceEncoding,
+    referencePhotoStorageId,
+    fingerprintCredentialId,
+    fingerprintPublicKey,
+    fingerprintSignCount,
+    fingerprintAaguid,
+    verificationCode,
+    faceReviewViewedByUserId,
+    faceReviewedByUserId,
+    faceReviewNote,
+    ...safeFields
+  } = pensioner;
+
+  return {
+    ...safeFields,
+    hasBvn: Boolean(bvn),
+    hasNin: Boolean(nin),
+    hasBankAccount: Boolean(accountNumber),
+    hasFace: Boolean(faceEncoding || faceEmbedding),
+    hasVoice: Boolean(voiceEncoding),
+    hasReferencePhoto: Boolean(referencePhotoStorageId),
+  };
+}
 
 export const list = query({
   args: {
@@ -45,7 +82,18 @@ export const list = query({
           .withIndex("by_pensioner", (q) => q.eq("pensionerId", p._id))
           .order("desc")
           .first();
-        return { ...p, latestVerification };
+        return {
+          ...toSafePensioner(p),
+          latestVerification: latestVerification
+            ? {
+                _id: latestVerification._id,
+                status: latestVerification.status,
+                assuranceLevel: latestVerification.assuranceLevel,
+                verificationDate: latestVerification.verificationDate,
+                fusedScore: latestVerification.fusedScore,
+              }
+            : null,
+        };
       }),
     );
 
@@ -103,7 +151,8 @@ export const search = query({
   handler: async (ctx, { query: searchQuery, status }) => {
     await requireStaff(ctx);
     if (!searchQuery.trim()) {
-      return ctx.db.query("pensioners").order("desc").take(50);
+      const records = await ctx.db.query("pensioners").order("desc").take(50);
+      return records.map(toSafePensioner);
     }
 
     const results = await ctx.db
@@ -120,7 +169,7 @@ export const search = query({
       })
       .take(50);
 
-    return results;
+    return results.map(toSafePensioner);
   },
 });
 
@@ -147,7 +196,29 @@ export const getById = query({
       .order("desc")
       .take(20);
 
-    return { ...pensioner, nextOfKin, documents, verifications };
+    return {
+      ...toSafePensioner(pensioner),
+      nextOfKin: nextOfKin.map(({ nin, bvn, ...nok }) => ({
+        ...nok,
+        hasNin: Boolean(nin),
+        hasBvn: Boolean(bvn),
+      })),
+      documents,
+      verifications: verifications.map((verification) => ({
+        _id: verification._id,
+        _creationTime: verification._creationTime,
+        pensionerId: verification.pensionerId,
+        status: verification.status,
+        livenessScore: verification.livenessScore,
+        faceMatchScore: verification.faceMatchScore,
+        fingerprintScore: verification.fingerprintScore,
+        voiceScore: verification.voiceScore,
+        fusedScore: verification.fusedScore,
+        assuranceLevel: verification.assuranceLevel,
+        overrideReason: verification.overrideReason,
+        verificationDate: verification.verificationDate,
+      })),
+    };
   },
 });
 
@@ -223,11 +294,23 @@ export const getStatsInternal = internalQuery({
   args: {},
   handler: async (ctx) => {
     const records = await ctx.db.query("pensioners").collect();
-    const recent = await ctx.db.query("verifications")
-      .withIndex("by_date", (q) => q.gte("verificationDate", new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()))
+    const recent = await ctx.db
+      .query("verifications")
+      .withIndex("by_date", (q) =>
+        q.gte(
+          "verificationDate",
+          new Date(
+            new Date().getFullYear(),
+            new Date().getMonth(),
+            1,
+          ).toISOString(),
+        ),
+      )
       .collect();
     const active = records.filter((p) => p.status === "active").length;
-    const verifiedThisMonth = recent.filter((v) => v.status === "VERIFIED").length;
+    const verifiedThisMonth = recent.filter(
+      (v) => v.status === "VERIFIED",
+    ).length;
     return {
       total: records.length,
       active,
@@ -236,12 +319,15 @@ export const getStatsInternal = internalQuery({
       flagged: records.filter((p) => p.status === "flagged").length,
       biometric: {
         l3: records.filter((p) => p.biometricLevel === "L3").length,
-        l1l2: records.filter((p) => p.biometricLevel === "L1" || p.biometricLevel === "L2").length,
+        l1l2: records.filter(
+          (p) => p.biometricLevel === "L1" || p.biometricLevel === "L2",
+        ).length,
         l0: records.filter((p) => p.biometricLevel === "L0").length,
       },
       verifiedThisMonth,
       failedThisMonth: recent.filter((v) => v.status === "FAILED").length,
-      complianceRate: active > 0 ? Math.round((verifiedThisMonth / active) * 100) : 0,
+      complianceRate:
+        active > 0 ? Math.round((verifiedThisMonth / active) * 100) : 0,
     };
   },
 });
@@ -250,10 +336,11 @@ export const getByEmail = query({
   args: { email: v.string() },
   handler: async (ctx, { email }) => {
     await requireStaff(ctx);
-    return await ctx.db
+    const pensioner = await ctx.db
       .query("pensioners")
       .filter((q) => q.eq(q.field("email"), email))
       .first();
+    return pensioner ? toSafePensioner(pensioner) : null;
   },
 });
 
@@ -392,9 +479,18 @@ export const selfRegister = mutation({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Unauthenticated");
-    const actor = await ctx.db.query("users").withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject)).unique();
-    if (!actor?.isActive || actor.role !== "pensioner" || actor._id !== args.userId) throw new Error("Forbidden");
-    if (actor.pensionerId) throw new Error("This account is already linked to a pensioner record");
+    const actor = await ctx.db
+      .query("users")
+      .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject))
+      .unique();
+    if (
+      !actor?.isActive ||
+      actor.role !== "pensioner" ||
+      actor._id !== args.userId
+    )
+      throw new Error("Forbidden");
+    if (actor.pensionerId)
+      throw new Error("This account is already linked to a pensioner record");
     const {
       userId,
       isDeceased,
@@ -453,11 +549,6 @@ export const selfRegister = mutation({
     // Link the user record back to this pensioner
     await ctx.db.patch(userId, { pensionerId: id, role: "pensioner" });
     const check = await ctx.db.get(userId);
-    console.log("✅ After patch:", {
-      userId,
-      pensionerId: check?.pensionerId,
-      role: check?.role,
-    });
 
     // Audit log for normal registration
     await ctx.db.insert("auditLogs", {
@@ -520,9 +611,14 @@ export const update = mutation({
     updatedByUserId: v.id("users"),
   },
   handler: async (ctx, { id, updatedByUserId, ...fields }) => {
-    const actor = await requireStaff(ctx);
+    const actor = fields.nin !== undefined || fields.bvn !== undefined
+      ? await requireAdmin(ctx)
+      : await requireStaff(ctx);
     if (actor._id !== updatedByUserId) throw new Error("Forbidden");
-    await ctx.db.patch(id, fields);
+    const safeFields = Object.fromEntries(
+      Object.entries(fields).filter(([, value]) => value !== undefined),
+    );
+    await ctx.db.patch(id, safeFields);
     await ctx.db.insert("auditLogs", {
       userId: updatedByUserId,
       action: "PENSIONER_UPDATED",
@@ -581,8 +677,32 @@ export const updateBiometric = mutation({
   },
   handler: async (ctx, { id, updatedByUserId, ...biometricFields }) => {
     const actor = await requirePensionerAccess(ctx, id);
-    if (updatedByUserId && actor._id !== updatedByUserId) throw new Error("Forbidden");
-    await ctx.db.patch(id, biometricFields);
+    if (updatedByUserId && actor._id !== updatedByUserId)
+      throw new Error("Forbidden");
+    const patch = { ...biometricFields };
+    if (biometricFields.faceEncoding !== undefined) {
+      const previous = await ctx.db.get(id);
+      if (
+        previous?.referencePhotoStorageId &&
+        previous.referencePhotoStorageId !== biometricFields.referencePhotoStorageId
+      ) {
+        await ctx.storage.delete(
+          previous.referencePhotoStorageId as Id<"_storage">,
+        );
+      }
+      Object.assign(patch, {
+        referencePhotoStorageId: biometricFields.referencePhotoStorageId,
+        faceReviewStatus: biometricFields.referencePhotoStorageId
+          ? "pending"
+          : undefined,
+        faceReviewViewedByUserId: undefined,
+        faceReviewViewedAt: undefined,
+        faceReviewedByUserId: undefined,
+        faceReviewedAt: undefined,
+        faceReviewNote: undefined,
+      });
+    }
+    await ctx.db.patch(id, patch);
     await ctx.db.insert("auditLogs", {
       userId: updatedByUserId,
       action: "BIOMETRIC_UPDATED",

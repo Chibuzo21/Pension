@@ -3,10 +3,7 @@ import { auth, clerkClient } from "@clerk/nextjs/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
-
-// api/verify/voice
-const SPEAKER_SERVICE =
-  process.env.SPEAKER_SERVICE_URL ?? "http://localhost:8000";
+import { getBiometricServiceUrl } from "@/lib/biometricService";
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
 
@@ -14,6 +11,14 @@ export async function POST(req: NextRequest) {
   const { userId, sessionClaims, getToken } = await auth();
   if (!userId)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const speakerService = getBiometricServiceUrl();
+  if (!speakerService) {
+    return NextResponse.json(
+      { error: "Biometric service is not configured" },
+      { status: 503 },
+    );
+  }
 
   const convexToken = await getToken({ template: "convex" });
   if (!convexToken) return NextResponse.json({ error: "Could not verify session" }, { status: 401 });
@@ -34,7 +39,7 @@ export async function POST(req: NextRequest) {
     if (!list.length)
       return NextResponse.json({ error: "Missing audio" }, { status: 400 });
 
-    const res = await fetch(`${SPEAKER_SERVICE}/enrol/voice`, {
+    const res = await fetch(`${speakerService}/enrol/voice`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -63,7 +68,7 @@ export async function POST(req: NextRequest) {
           const p = await convex.query(api.pensioners.getById, {
             id: pensionerId as Id<"pensioners">,
           });
-          newLevel = p?.faceEncoding ? "L3" : "L2";
+          newLevel = p?.hasFace ? "L3" : "L2";
         } catch {
           // Non-fatal
         }
@@ -96,7 +101,7 @@ export async function POST(req: NextRequest) {
   if (phraseIndex === undefined || phraseIndex === null)
     return NextResponse.json({ error: "Missing phraseIndex" }, { status: 400 });
 
-  const res = await fetch(`${SPEAKER_SERVICE}/verify/voice`, {
+  const res = await fetch(`${speakerService}/verify/voice`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

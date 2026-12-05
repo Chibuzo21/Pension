@@ -14,6 +14,8 @@ import type * as correctionRequests from "../correctionRequests.js";
 import type * as crons from "../crons.js";
 import type * as documents from "../documents.js";
 import type * as http from "../http.js";
+import type * as lib_authorization from "../lib/authorization.js";
+import type * as lib_ninValidation from "../lib/ninValidation.js";
 import type * as nextOfKin from "../nextOfKin.js";
 import type * as notifications from "../notifications.js";
 import type * as pensioners from "../pensioners.js";
@@ -35,6 +37,8 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   documents: typeof documents;
   http: typeof http;
+  "lib/authorization": typeof lib_authorization;
+  "lib/ninValidation": typeof lib_ninValidation;
   nextOfKin: typeof nextOfKin;
   notifications: typeof notifications;
   pensioners: typeof pensioners;

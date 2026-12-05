@@ -73,7 +73,9 @@ function PastRequests({
                   {FIELD_LABELS[r.field as CorrectionField]}
                 </p>
                 <p className='mt-0.5 text-[10px] text-[--muted-foreground]'>
-                  → <span className='font-mono'>{r.requestedValue}</span>
+                  → <span className='font-mono'>
+                    {r.field === "fullName" ? r.requestedValue : "••••••••••••"}
+                  </span>
                 </p>
                 {r.reviewNote && (
                   <p className='mt-0.5 text-[9.5px] text-[--muted-foreground] italic'>
@@ -202,8 +204,8 @@ export function CorrectionRequestSection() {
                 {field === "fullName"
                   ? pensioner.fullName
                   : field === "nin"
-                    ? (pensioner.nin ?? "— not set")
-                    : (pensioner.bvn ?? "— not set")}
+                    ? (pensioner.hasNin ? "On file · hidden" : "— not set")
+                    : (pensioner.hasBvn ? "On file · hidden" : "— not set")}
               </div>
             </div>
           )}

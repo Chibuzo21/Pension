@@ -138,7 +138,7 @@ export function FaceStep({
 
       // ── face-api.js detection ──────────────────────────────────────
       const result = await detectFace(canvas);
-      console.log("FACE RESULT:", result);
+
       if (result.faceFound) faceDetectedCount++;
       // if (result.bothEyesFound) eyeDetectedCount++;
       if (result.descriptor) lastDescriptor = result.descriptor;

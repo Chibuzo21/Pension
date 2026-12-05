@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import CameraControls from "./CameraControls";
-import { Doc, Id } from "@/convex/_generated/dataModel";
+import { Id } from "@/convex/_generated/dataModel";
+import type { SafePensioner } from "@/types/safePensioner";
 import { getErrorMessage } from "@/lib/errors";
 
 type Stage = "search" | "camera" | "preview" | "saving" | "done";
@@ -33,7 +34,7 @@ export default function CameraCapture({
 }: {
   camera: CameraProps;
   selectedId: Id<"pensioners"> | null;
-  pensioner: Doc<"pensioners"> | null | undefined;
+  pensioner: SafePensioner | null | undefined;
   openCamera: () => Promise<void>;
   setSelectedId: React.Dispatch<React.SetStateAction<Id<"pensioners"> | null>>;
 }) {
@@ -120,7 +121,7 @@ export default function CameraCapture({
         id: selectedId,
         faceEncoding: JSON.stringify(data.embedding),
         referencePhotoStorageId: storageId ?? undefined,
-        biometricLevel: !!pensioner?.voiceEncoding ? "L3" : "L2",
+        biometricLevel: pensioner?.hasVoice ? "L3" : "L2",
         updatedByUserId: convexUserId!,
       });
 

@@ -5,19 +5,17 @@ export const sendWeeklyComplianceReport = internalAction({
   args: {},
   handler: async (ctx) => {
     const stats = await ctx.runQuery(internal.pensioners.getStatsInternal, {});
-    console.log(
-      `[Scheduler] Weekly compliance: ${stats.complianceRate}% verified this month. ` +
-        `Total: ${stats.total}, Active: ${stats.active}`,
-    );
-    // In production: email admins the full stats
   },
 });
 export const flagOverduePensioners = internalAction({
   args: {},
   handler: async (ctx) => {
-    const overdue = await ctx.runQuery(internal.verification.getOverdueInternal, {
-      daysThreshold: 37,
-    });
+    const overdue = await ctx.runQuery(
+      internal.verification.getOverdueInternal,
+      {
+        daysThreshold: 37,
+      },
+    );
 
     let flagged = 0;
     for (const pensioner of overdue ?? []) {

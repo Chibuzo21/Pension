@@ -7,14 +7,15 @@ import { useConvexUser } from "@/lib/useConvexUser";
 import { useVoiceEnrol } from "@/lib/useVoiceEnrol";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/errors";
-import { Doc, Id } from "@/convex/_generated/dataModel";
+import { Id } from "@/convex/_generated/dataModel";
+import type { SafePensioner } from "@/types/safePensioner";
 
 const PASSPHRASE =
   "My name is [First Name] and I am verifying my pension today.";
 
 interface Props {
   pensionerId: string;
-  pensioner: Doc<"pensioners">;
+  pensioner: SafePensioner;
   onDone?: () => void;
   byUserId?: string | null;
 }
@@ -58,7 +59,7 @@ export default function VoiceEnrolWidget({
         await updateBiometric({
           id: pensionerId as Id<"pensioners">,
           voiceEncoding: JSON.stringify(data.embedding),
-          biometricLevel: !!pensioner.faceEncoding ? "L3" : "L2",
+          biometricLevel: pensioner.hasFace ? "L3" : "L2",
           updatedByUserId: effectiveUserId! as Id<"users">,
         });
 

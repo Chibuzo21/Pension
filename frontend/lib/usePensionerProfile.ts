@@ -1,9 +1,10 @@
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Doc, Id } from "@/convex/_generated/dataModel";
+import type { SafeNextOfKin, SafePensioner } from "@/types/safePensioner";
 
-type PensionerProfile = Doc<"pensioners"> & {
-  nextOfKin: Doc<"nextOfKin">[];
+type PensionerProfile = SafePensioner & {
+  nextOfKin: SafeNextOfKin[];
   documents: Doc<"documents">[];
   verifications: Doc<"verifications">[];
 };
@@ -27,7 +28,7 @@ export function usePensionerProfile(id: string) {
   const { nextOfKin, documents, verifications, ...pensioner } = data;
 
   return {
-    pensioner, // typed as Doc<"pensioners"> — all fields present
+    pensioner,
     nokList: nextOfKin,
     verifications,
     documents,

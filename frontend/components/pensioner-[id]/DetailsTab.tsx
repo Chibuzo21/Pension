@@ -4,12 +4,12 @@ import { format } from "date-fns";
 import { usePensioner } from "./context/PensionerContext";
 import { InfoField, InfoGrid, InfoSection } from "./Primitives";
 import { usePensionerProfile } from "@/lib/usePensionerProfile";
-import { Doc } from "@/convex/_generated/dataModel";
+import type { SafePensioner } from "@/types/safePensioner";
 
 export function DetailsTab() {
   const { id } = usePensioner();
   const { pensioner } = usePensionerProfile(id);
-  const pensionerActive = pensioner as Doc<"pensioners">;
+  const pensionerActive = pensioner as SafePensioner;
   const gratuityBalance = ((pensionerActive.gratuityAmount as number) -
     pensionerActive.gratuityPaid) as number;
   return (
@@ -28,8 +28,8 @@ export function DetailsTab() {
           />
           <InfoField label='Phone' value={pensionerActive.phone} />
           <InfoField label='Email' value={pensionerActive?.email} />
-          <InfoField label='NIN' value={pensionerActive.nin} mono />
-          <InfoField label='BVN' value={pensionerActive.bvn} mono />
+          <InfoField label='NIN' value={pensionerActive.hasNin ? "••••••••••••" : undefined} mono />
+          <InfoField label='BVN' value={pensionerActive.hasBvn ? "••••••••••••" : undefined} mono />
           <div className='col-span-2'>
             <InfoField label='Address' value={pensionerActive.address} />
           </div>
@@ -64,11 +64,6 @@ export function DetailsTab() {
                 : undefined
             }
           />
-          <InfoField
-            label='Verification Code'
-            value={pensionerActive.verificationCode}
-            mono
-          />
         </InfoGrid>
       </InfoSection>
 
@@ -78,7 +73,7 @@ export function DetailsTab() {
           <InfoField label='Bank Name' value={pensionerActive.bankName} />
           <InfoField
             label='Account Number'
-            value={pensionerActive.accountNumber}
+            value={pensionerActive.hasBankAccount ? "••••••••••••" : undefined}
             mono
           />
           <InfoField

@@ -78,7 +78,7 @@ export default function CoverPage() {
         <h1
           className='font-bold text-white leading-[1.1] tracking-tight mb-4 max-w-205'
           style={{ fontSize: "clamp(30px, 4.5vw, 58px)" }}>
-          Ending Nigeria's
+          Ending Nigeria&apos;s
           <br />
           <em className='not-italic text-[#e6ad0e]'>Ghost Pensioner Crisis</em>
           <br />
@@ -139,7 +139,7 @@ export default function CoverPage() {
               Account not linked
             </p>
             <p className='text-gray-500 mb-3'>
-              Your account isn't connected to a pension record.{" "}
+              Your account isn`&apos;t connected to a pension record.{" "}
               <Link
                 href='/onboarding'
                 className='text-green-700 font-medium underline'>

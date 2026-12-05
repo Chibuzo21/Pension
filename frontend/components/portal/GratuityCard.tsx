@@ -6,7 +6,7 @@ interface Pensioner {
   gratuityAmount: number;
   gratuityPaid: number;
   bankName?: string | null;
-  accountNumber?: string | null;
+  hasBankAccount: boolean;
 }
 
 export function GratuityCard({ pensioner }: { pensioner: Pensioner }) {
@@ -81,9 +81,9 @@ export function GratuityCard({ pensioner }: { pensioner: Pensioner }) {
             <Building2 className='h-3.5 w-3.5 text-slate shrink-0' />
             <span className='text-[11px] text-slate'>
               {pensioner.bankName}
-              {pensioner.accountNumber && (
+              {pensioner.hasBankAccount && (
                 <span className='font-mono ml-1.5 text-ink'>
-                  ···{pensioner.accountNumber.slice(-4)}
+                  Account number on file · hidden
                 </span>
               )}
             </span>

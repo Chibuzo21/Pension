@@ -8,6 +8,6 @@ export default async function PensionerProfilePage({
   params: Promise<{ id: Id<"pensioners"> }>;
 }) {
   const { id } = await params;
-  console.log("id is", id);
+
   return <PensionerProfileClient id={id} />;
 }

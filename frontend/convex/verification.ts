@@ -16,7 +16,20 @@ export const getRecent = query({
     return Promise.all(
       verifications.map(async (v) => {
         const pensioner = await ctx.db.get(v.pensionerId);
-        return { ...v, pensioner };
+        return {
+          _id: v._id,
+          status: v.status,
+          assuranceLevel: v.assuranceLevel,
+          fusedScore: v.fusedScore,
+          verificationDate: v.verificationDate,
+          pensioner: pensioner
+            ? {
+                _id: pensioner._id,
+                fullName: pensioner.fullName,
+                pensionId: pensioner.pensionId,
+              }
+            : null,
+        };
       }),
     );
   },
@@ -26,11 +39,24 @@ export const getForPensioner = query({
   args: { pensionerId: v.id("pensioners") },
   handler: async (ctx, { pensionerId }) => {
     await requirePensionerAccess(ctx, pensionerId);
-    return ctx.db
+    const records = await ctx.db
       .query("verifications")
       .withIndex("by_pensioner", (q) => q.eq("pensionerId", pensionerId))
       .order("desc")
       .take(50);
+    return records.map((record) => ({
+      _id: record._id,
+      _creationTime: record._creationTime,
+      pensionerId: record.pensionerId,
+      status: record.status,
+      livenessScore: record.livenessScore,
+      faceMatchScore: record.faceMatchScore,
+      fingerprintScore: record.fingerprintScore,
+      voiceScore: record.voiceScore,
+      fusedScore: record.fusedScore,
+      assuranceLevel: record.assuranceLevel,
+      verificationDate: record.verificationDate,
+    }));
   },
 });
 
@@ -56,7 +82,19 @@ export const getOverdue = query({
           .first();
 
         const isOverdue = !latest || latest.verificationDate < cutoffStr;
-        return isOverdue ? { ...p, lastVerification: latest } : null;
+        return isOverdue
+          ? {
+              _id: p._id,
+              pensionId: p.pensionId,
+              fullName: p.fullName,
+              status: p.status,
+              lastMda: p.lastMda,
+              biometricLevel: p.biometricLevel,
+              lastVerification: latest
+                ? { verificationDate: latest.verificationDate }
+                : null,
+            }
+          : null;
       }),
     );
 
@@ -71,7 +109,19 @@ export const getOverdueInternal = internalQuery({
     const active = await ctx.db.query("pensioners").withIndex("by_status", (q) => q.eq("status", "active")).collect();
     const overdue = await Promise.all(active.map(async (p) => {
       const latest = await ctx.db.query("verifications").withIndex("by_pensioner", (q) => q.eq("pensionerId", p._id)).order("desc").first();
-      return !latest || latest.verificationDate < cutoff ? { ...p, lastVerification: latest } : null;
+      return !latest || latest.verificationDate < cutoff
+        ? {
+            _id: p._id,
+            pensionId: p.pensionId,
+            fullName: p.fullName,
+            status: p.status,
+            lastMda: p.lastMda,
+            biometricLevel: p.biometricLevel,
+            lastVerification: latest
+              ? { verificationDate: latest.verificationDate }
+              : null,
+          }
+        : null;
     }));
     return overdue.filter((p): p is NonNullable<typeof p> => p !== null);
   },

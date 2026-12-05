@@ -18,7 +18,10 @@ http.route({
       return new Response("Missing svix headers", { status: 400 });
     }
     const timestampSeconds = Number(svixTimestamp);
-    if (!Number.isFinite(timestampSeconds) || Math.abs(Date.now() / 1000 - timestampSeconds) > 300) {
+    if (
+      !Number.isFinite(timestampSeconds) ||
+      Math.abs(Date.now() / 1000 - timestampSeconds) > 300
+    ) {
       return new Response("Webhook timestamp expired", { status: 401 });
     }
 
@@ -81,7 +84,7 @@ http.route({
     // Replace your process event block with this
 
     const { type, data } = JSON.parse(body);
-    console.log("📨 Webhook event:", type); // is it even reaching here?
+    // is it even reaching here?
 
     if (type === "user.created" || type === "user.updated") {
       const clerkId = data.id;
@@ -99,13 +102,15 @@ http.route({
         | undefined;
 
       try {
-        const convexUserId = await ctx.runMutation(internal.users.upsertFromClerkInternal, {
-          clerkId,
-          email,
-          username,
-          role,
-        });
-        console.log("✅ Upsert result:", convexUserId);
+        const convexUserId = await ctx.runMutation(
+          internal.users.upsertFromClerkInternal,
+          {
+            clerkId,
+            email,
+            username,
+            role,
+          },
+        );
       } catch (err) {
         console.error("❌ Webhook processing error:", err); // 👈 this will show the real error
         return new Response("Processing error", { status: 500 });
@@ -120,9 +125,12 @@ http.route({
         request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
         undefined;
 
-      const convexUser = await ctx.runQuery(internal.users.getByClerkIdInternal, {
-        clerkId,
-      });
+      const convexUser = await ctx.runQuery(
+        internal.users.getByClerkIdInternal,
+        {
+          clerkId,
+        },
+      );
 
       await ctx.runMutation(internal.users.insertAuditLogInternal, {
         userId: convexUser?._id,
@@ -136,9 +144,12 @@ http.route({
     if (type === "session.removed" || type === "session.ended") {
       const clerkId = data.user_id;
 
-      const convexUser = await ctx.runQuery(internal.users.getByClerkIdInternal, {
-        clerkId,
-      });
+      const convexUser = await ctx.runQuery(
+        internal.users.getByClerkIdInternal,
+        {
+          clerkId,
+        },
+      );
 
       await ctx.runMutation(internal.users.insertAuditLogInternal, {
         userId: convexUser?._id,

@@ -2,7 +2,8 @@
 import VoiceEnrolWidget from "./VoiceEnrollWidget";
 import FaceEnrolWidget from "./FaceEnrollWidget";
 import { useState } from "react";
-import { Doc, Id } from "@/convex/_generated/dataModel";
+import { Id } from "@/convex/_generated/dataModel";
+import type { SafePensioner } from "@/types/safePensioner";
 
 type Tab = "face" | "voice";
 type BiometricState = {
@@ -13,7 +14,7 @@ type BiometricState = {
 };
 type pension = {
   pensionerId: Id<"pensioners">;
-  pensioner: Doc<"pensioners">;
+  pensioner: SafePensioner;
 };
 export default function TabSwitcher({
   biometric,

@@ -51,7 +51,7 @@ export function EditBankingSection() {
         <FF
           label='Account Number (NUBAN)'
           error={errors.accountNumber?.message as string}
-          hint='10-digit NUBAN account number'>
+          hint='Saved numbers are hidden. Leave blank to keep the current number; enter a new 10-digit NUBAN to update it.'>
           <input
             placeholder='0123456789'
             maxLength={10}

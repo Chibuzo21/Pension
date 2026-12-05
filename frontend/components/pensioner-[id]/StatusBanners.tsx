@@ -3,11 +3,11 @@ import { format } from "date-fns";
 import { Clock, AlertTriangle, ShieldAlert, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PensionerStatus, StatusAction } from "@/types/pensioner";
-import { Doc } from "@/convex/_generated/dataModel";
+import type { SafePensioner } from "@/types/safePensioner";
 
 interface StatusBannersProps {
   status: PensionerStatus;
-  pensioner: Doc<"pensioners">;
+  pensioner: SafePensioner;
   onOpenStatus: (action: StatusAction) => void;
 }
 

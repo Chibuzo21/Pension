@@ -62,7 +62,9 @@ export default function EditProfilePage() {
       dateOfEmployment: pensioner.dateOfEmployment ?? "",
       dateOfRetirement: pensioner.dateOfRetirement ?? "",
       bankName: pensioner.bankName ?? "",
-      accountNumber: pensioner.accountNumber ?? "",
+      // Existing bank account numbers are never returned to the browser.
+      // An empty input is treated as "leave the saved value unchanged".
+      accountNumber: "",
     });
   }, [pensioner]); // ← re-runs if pensioner reference changes; reset is stable so omit it
 
@@ -128,7 +130,7 @@ export default function EditProfilePage() {
             <span className='font-semibold text-slate-600'>
               {pensioner.fullName}
             </span>{" "}
-            · NIN: ···{pensioner.nin?.slice(-4) ?? "—"} · Pension ID:{" "}
+            · NIN: {pensioner.hasNin ? "On file" : "—"} · Pension ID:{" "}
             {pensioner.pensionId ?? "—"}
             {" · "}
             <a

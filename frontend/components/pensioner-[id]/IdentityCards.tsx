@@ -2,8 +2,9 @@ import { format } from "date-fns";
 import { ShieldCheck, Camera, Mic } from "lucide-react";
 import { InfoRow, Initials, LevelChip } from "./ui-primitives";
 import { Doc } from "@/convex/_generated/dataModel";
+import type { SafePensioner } from "@/types/safePensioner";
 
-export function IdentityCard({ pensioner }: { pensioner: Doc<"pensioners"> }) {
+export function IdentityCard({ pensioner }: { pensioner: SafePensioner }) {
   return (
     <div className='rounded-2xl overflow-hidden border border-white/5 shadow-md'>
       {/* dark header */}
@@ -21,11 +22,11 @@ export function IdentityCard({ pensioner }: { pensioner: Doc<"pensioners"> }) {
       {/* dark body */}
       <div className='bg-[#003311] px-5 pb-2'>
         <InfoRow label='Phone' value={pensioner.phone} />
-        <InfoRow label='NIN' value={pensioner.nin} />
-        {(pensioner.bankName || pensioner.accountNumber) && (
+        <InfoRow label='NIN' value={pensioner.hasNin ? "••••••••••••" : undefined} />
+        {(pensioner.bankName || pensioner.hasBankAccount) && (
           <InfoRow
             label='Bank'
-            value={[pensioner.bankName, pensioner.accountNumber]
+            value={[pensioner.bankName, pensioner.hasBankAccount ? "••••••••••••" : undefined]
               .filter(Boolean)
               .join(" · ")}
           />
@@ -40,19 +41,19 @@ export function BiometricsCard({
   pensioner,
   level,
 }: {
-  pensioner: Doc<"pensioners">;
+  pensioner: SafePensioner;
   level: string;
 }) {
   const modalities = [
     {
       icon: <Camera className='h-3.5 w-3.5 text-[#4a5e4a]' />,
       label: "Face",
-      enrolled: !!pensioner.faceEncoding,
+      enrolled: pensioner.hasFace,
     },
     {
       icon: <Mic className='h-3.5 w-3.5 text-[#4a5e4a]' />,
       label: "Voice",
-      enrolled: !!pensioner.voiceEncoding,
+      enrolled: pensioner.hasVoice,
     },
   ];
 

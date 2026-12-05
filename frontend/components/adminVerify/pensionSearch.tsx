@@ -88,12 +88,12 @@ export function PensionerSearch({
                     </div>
 
                     <div className='flex items-center gap-2'>
-                      {!p.faceEncoding && (
+                      {!p.hasFace && (
                         <Badge variant='destructive' className='text-[10px] '>
                           No face
                         </Badge>
                       )}
-                      {p.voiceEncoding && (
+                      {p.hasVoice && (
                         <Badge variant='secondary' className='text-[10px]'>
                           Voice enrolled
                         </Badge>

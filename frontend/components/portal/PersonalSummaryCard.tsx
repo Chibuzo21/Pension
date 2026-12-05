@@ -113,11 +113,11 @@ export function PersonalSummaryCard({ pensioner }: { pensioner: Pensioner }) {
         />
         <InfoCell
           label='NIN'
-          value={pensioner.nin ? `···${pensioner.nin.slice(-4)}` : null}
+          value={pensioner.hasNin ? "On file" : null}
         />
         <InfoCell
           label='BVN'
-          value={pensioner.bvn ? `···${pensioner.bvn.slice(-4)}` : null}
+          value={pensioner.hasBvn ? "On file" : null}
         />
       </div>
 

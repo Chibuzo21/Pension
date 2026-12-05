@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Doc } from "@/convex/_generated/dataModel";
+import type { SafePensioner } from "@/types/safePensioner";
 import { ScoreRow } from "./ScoreRow";
 
 type LastVerification =
@@ -31,13 +32,11 @@ export function BiometricStatusCard({
   pensioner,
   lastVerification,
 }: {
-  pensioner: Doc<"pensioners">;
+  pensioner: SafePensioner;
   lastVerification?: LastVerification;
 }) {
-  // faceEncoding alone is sufficient — referencePhotoStorageId is optional
-
-  const hasFace = !!pensioner.faceEncoding;
-  const hasVoice = !!pensioner.voiceEncoding;
+  const hasFace = pensioner.hasFace;
+  const hasVoice = pensioner.hasVoice;
 
   const modalities = [
     {

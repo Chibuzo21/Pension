@@ -46,8 +46,8 @@ export default function PortalVerifyPage() {
     pensioner ? { pensionerId: pensioner._id } : "skip",
   );
 
-  const hasFace = !!pensioner?.faceEncoding;
-  const hasVoice = !!pensioner?.voiceEncoding;
+  const hasFace = !!pensioner?.hasFace;
+  const hasVoice = !!pensioner?.hasVoice;
 
   // ── Loading skeleton ──────────────────────────────────────────────────────
   if (!isLoaded) {

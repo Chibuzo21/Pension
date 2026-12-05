@@ -32,8 +32,7 @@ export function NokTab() {
       <InfoGrid>
         <InfoField label='Name' value={nok.fullName} />
         <InfoField label='Relationship' value={nok.relationship} />
-        <InfoField label='NIN' value={nok.nin} mono />
-        {/* <InfoField label='BVN' value={nok.bvn} mono /> */}
+        <InfoField label='NIN' value={nok.hasNin ? "••••••••••••" : undefined} mono />
         <div className='col-span-2'>
           <InfoField label='Address' value={nok.address} />
         </div>

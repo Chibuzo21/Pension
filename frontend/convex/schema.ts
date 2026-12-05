@@ -75,6 +75,19 @@ export default defineSchema({
     // Biometric fields
     faceEncoding: v.optional(v.string()),
     referencePhotoStorageId: v.optional(v.string()),
+    faceReviewStatus: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("matched"),
+        v.literal("mismatch"),
+        v.literal("recapture"),
+      ),
+    ),
+    faceReviewViewedByUserId: v.optional(v.id("users")),
+    faceReviewViewedAt: v.optional(v.number()),
+    faceReviewedByUserId: v.optional(v.id("users")),
+    faceReviewedAt: v.optional(v.number()),
+    faceReviewNote: v.optional(v.string()),
     fingerprintCredentialId: v.optional(v.string()),
     fingerprintPublicKey: v.optional(v.string()),
     fingerprintSignCount: v.optional(v.number()),

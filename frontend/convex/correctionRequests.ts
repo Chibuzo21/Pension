@@ -10,6 +10,17 @@ const FIELD_LABELS: Record<string, string> = {
   bvn: "BVN",
 };
 
+function hideSensitiveValues<T extends { field: string; currentValue?: string; requestedValue: string }>(row: T) {
+  const sensitive = row.field === "nin" || row.field === "bvn";
+  if (!sensitive) return { ...row, valuesHidden: false };
+  return {
+    ...row,
+    currentValue: undefined,
+    requestedValue: "••••••••••••",
+    valuesHidden: true,
+  };
+}
+
 // ── Queries ────────────────────────────────────────────────────────────────
 
 /** All requests — for admin list page, newest first */
@@ -39,9 +50,39 @@ export const list = query({
         const reviewer = r.reviewedByUserId
           ? await ctx.db.get(r.reviewedByUserId)
           : null;
-        return { ...r, pensioner, reviewer };
+        return {
+          ...hideSensitiveValues(r),
+          pensioner: pensioner
+            ? { fullName: pensioner.fullName, pensionId: pensioner.pensionId }
+            : null,
+          reviewer: reviewer ? { username: reviewer.username } : null,
+        };
       }),
     );
+  },
+});
+
+/** Explicit, audited reveal of identity values for an admin correction review. */
+export const revealValues = mutation({
+  args: { requestId: v.id("correctionRequests") },
+  handler: async (ctx, { requestId }) => {
+    const actor = await requireAdmin(ctx);
+    const request = await ctx.db.get(requestId);
+    if (!request) throw new Error("Correction request not found");
+    if (request.field !== "nin" && request.field !== "bvn")
+      throw new Error("This request does not contain a sensitive identifier");
+
+    await ctx.db.insert("auditLogs", {
+      userId: actor._id,
+      action: "SENSITIVE_CORRECTION_REVEALED",
+      entityType: "pensioner",
+      entityId: request.pensionerId,
+      details: `${FIELD_LABELS[request.field]} values opened for correction review`,
+    });
+    return {
+      currentValue: request.currentValue ?? "",
+      requestedValue: request.requestedValue,
+    };
   },
 });
 
@@ -61,7 +102,7 @@ export const getForPensioner = query({
         const reviewer = r.reviewedByUserId
           ? await ctx.db.get(r.reviewedByUserId)
           : null;
-        return { ...r, reviewer };
+        return { ...hideSensitiveValues(r), reviewer: reviewer ? { username: reviewer.username } : null };
       }),
     );
   },
@@ -85,11 +126,12 @@ export const getMyRequests = query({
   args: { pensionerId: v.id("pensioners") },
   handler: async (ctx, { pensionerId }) => {
     await requirePensionerAccess(ctx, pensionerId);
-    return ctx.db
+    const rows = await ctx.db
       .query("correctionRequests")
       .withIndex("by_pensioner", (q) => q.eq("pensionerId", pensionerId))
       .order("desc")
       .take(10);
+    return rows.map(hideSensitiveValues);
   },
 });
 
@@ -148,7 +190,7 @@ export const submit = mutation({
       action: "CORRECTION_REQUESTED",
       entityType: "pensioner",
       entityId: args.pensionerId,
-      details: `Field: ${FIELD_LABELS[args.field]} → "${args.requestedValue.trim()}"`,
+      details: `Field: ${FIELD_LABELS[args.field]}`,
     });
 
     return id;
@@ -189,7 +231,7 @@ export const approve = mutation({
       action: "CORRECTION_APPROVED",
       entityType: "pensioner",
       entityId: req.pensionerId,
-      details: `${FIELD_LABELS[req.field]} changed to "${req.requestedValue}"`,
+      details: `${FIELD_LABELS[req.field]} correction approved`,
     });
   },
 });

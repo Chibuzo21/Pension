@@ -28,10 +28,11 @@ export function useVoiceVerify({
   // Load phrases when voice step becomes active
   useEffect(() => {
     if (!active) return;
-    fetch(
-      `${process.env.SPEAKER_SERVICE_URL ?? "http://localhost:8000"}/phrases`,
-    )
-      .then((r) => r.json())
+    fetch("/api/verify/voice/phrases")
+      .then((r) => {
+        if (!r.ok) throw new Error("Could not load verification phrases");
+        return r.json();
+      })
       .then((data: { phrases: Phrase[] }) => {
         setPhrases(data.phrases);
         setActivePhrase(

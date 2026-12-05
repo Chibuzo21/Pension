@@ -41,7 +41,7 @@ export function useNokActions(convexUserId: Id<"users"> | null) {
           relationship: form.relationship,
           phone: form.phone,
           address: form.address,
-          nin: form.nin || undefined,
+          ...(form.nin.trim() ? { nin: form.nin.trim() } : {}),
         });
         toast.success("Next of kin updated");
       } else {

@@ -2,6 +2,7 @@ FROM python:3.11-slim
 
 # System dependencies for OpenCV, soundfile, insightface
 RUN apt-get update && apt-get install -y \
+    build-essential \
     libgl1 \
     libglib2.0-0 \
     libsndfile1 \
@@ -22,4 +23,4 @@ COPY . .
 EXPOSE 8000
 
 # Start server
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"]
