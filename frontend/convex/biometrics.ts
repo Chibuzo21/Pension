@@ -18,6 +18,20 @@ export const getBiometrics = query({
   },
 });
 
+/** Return only the templates needed by an authenticated verification request. */
+export const getVerificationTemplates = query({
+  args: { pensionerId: v.id("pensioners") },
+  handler: async (ctx, { pensionerId }) => {
+    await requirePensionerAccess(ctx, pensionerId);
+    const pensioner = await ctx.db.get(pensionerId);
+    if (!pensioner) return null;
+    return {
+      faceEncoding: pensioner.faceEncoding,
+      voiceEncoding: pensioner.voiceEncoding,
+    };
+  },
+});
+
 export const storeBiometric = mutation({
   args: {
     pensionerId: v.id("pensioners"),

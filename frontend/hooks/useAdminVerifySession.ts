@@ -13,10 +13,10 @@ import {
 import { useFaceVerify } from "./useFaceVerify";
 import { useVoiceVerify } from "./useVoiceVerify";
 import { getErrorMessage } from "@/lib/errors";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { SafePensioner } from "@/types/safePensioner";
 
 export function useAdminVerifySession(
-  pensioner: Doc<"pensioners"> | null | undefined,
+  pensioner: SafePensioner | null | undefined,
 ) {
   const { convexUserId } = useConvexUser();
   const recordVerification = useMutation(api.verification.recordVerification);
@@ -34,13 +34,13 @@ export function useAdminVerifySession(
   }
 
   const face = useFaceVerify({
-    pensionerFaceEncoding: pensioner?.faceEncoding ?? undefined,
+    pensionerId: pensioner?._id,
     onResult: (result) => updateResults({ face: result }),
   });
 
   const voice = useVoiceVerify({
     active: step === "voice",
-    pensionerVoiceEncoding: pensioner?.voiceEncoding ?? undefined,
+    pensionerId: pensioner?._id,
     onResult: (result) => updateResults({ voice: result }),
   });
 

@@ -34,13 +34,13 @@ export function useVerifySession() {
   }
 
   const face = useFaceVerify({
-    pensionerFaceEncoding: pensioner?.faceEncoding ?? undefined,
+    pensionerId: pensioner?._id,
     onResult: (result) => updateResults({ face: result }),
   });
 
   const voice = useVoiceVerify({
     active: step === "voice",
-    pensionerVoiceEncoding: pensioner?.voiceEncoding ?? undefined,
+    pensionerId: pensioner?._id,
     onResult: (result) => updateResults({ voice: result }),
   });
 

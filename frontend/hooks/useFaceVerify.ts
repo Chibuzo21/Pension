@@ -4,12 +4,12 @@ import { useCamera } from "./useCamera";
 import { getErrorMessage } from "@/lib/errors";
 
 type UseFaceVerifyOptions = {
-  pensionerFaceEncoding: string | undefined;
+  pensionerId: string | undefined;
   onResult: (result: ModalityResult) => void;
 };
 
 export function useFaceVerify({
-  pensionerFaceEncoding,
+  pensionerId,
   onResult,
 }: UseFaceVerifyOptions) {
   const camera = useCamera();
@@ -39,17 +39,13 @@ export function useFaceVerify({
     camera.setFaceStatus("processing");
 
     try {
-      const referenceEmbedding = pensionerFaceEncoding
-        ? JSON.parse(pensionerFaceEncoding)
-        : null;
-
-      if (!referenceEmbedding)
+      if (!pensionerId)
         throw new Error("No face reference — please visit admin to re-enrol");
 
       const res = await fetch("/api/verify/face", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ frames, referenceEmbedding, mode: "verify" }),
+        body: JSON.stringify({ frames, pensionerId, mode: "verify" }),
       });
 
       const data = await res.json();

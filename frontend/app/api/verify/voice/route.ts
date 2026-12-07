@@ -27,7 +27,6 @@ export async function POST(req: NextRequest) {
   const {
     audioBase64,
     audioList,
-    referenceEmbedding,
     phraseIndex,
     pensionerId,
     mode = "verify",
@@ -93,13 +92,27 @@ export async function POST(req: NextRequest) {
   // ── Verify ─────────────────────────────────────────────────────────────
   if (!audioBase64)
     return NextResponse.json({ error: "Missing audio" }, { status: 400 });
-  if (!referenceEmbedding || !Array.isArray(referenceEmbedding))
+  if (typeof pensionerId !== "string")
     return NextResponse.json(
-      { error: "No voice reference — re-enrol" },
-      { status: 422 },
+      { error: "Missing pensioner ID" },
+      { status: 400 },
     );
   if (phraseIndex === undefined || phraseIndex === null)
     return NextResponse.json({ error: "Missing phraseIndex" }, { status: 400 });
+
+  let referenceEmbedding: unknown;
+  try {
+    const templates = await convex.query(api.biometrics.getVerificationTemplates, {
+      pensionerId: pensionerId as Id<"pensioners">,
+    });
+    referenceEmbedding = templates?.voiceEncoding
+      ? JSON.parse(templates.voiceEncoding)
+      : null;
+  } catch {
+    return NextResponse.json({ error: "Could not load voice reference" }, { status: 403 });
+  }
+  if (!Array.isArray(referenceEmbedding))
+    return NextResponse.json({ error: "No voice reference — re-enrol" }, { status: 422 });
 
   const res = await fetch(`${speakerService}/verify/voice`, {
     method: "POST",

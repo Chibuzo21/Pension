@@ -1,6 +1,6 @@
 "use client";
 import { api } from "@/convex/_generated/api";
-import { Doc } from "@/convex/_generated/dataModel";
+import type { SafePensioner } from "@/types/safePensioner";
 import { useQuery, useMutation } from "convex/react";
 import { ChevronRight, Search, ShieldAlert, UserX } from "lucide-react";
 import { useState } from "react";
@@ -11,7 +11,7 @@ import { Badge } from "../ui/badge";
 export function PensionerSearch({
   onSelect,
 }: {
-  onSelect: (p: Doc<"pensioners">) => void;
+  onSelect: (p: SafePensioner) => void;
 }) {
   const [query, setQuery] = useState("");
 

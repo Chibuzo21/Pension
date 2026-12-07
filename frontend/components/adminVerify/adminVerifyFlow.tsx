@@ -5,7 +5,6 @@ import { VoiceStepCard } from "@/components/portal-verify/VoiceStepcard";
 import { ResultCard } from "@/components/portal-verify/ResultCard";
 import { ModalityStatusBar } from "@/components/portal-verify/ModalityStatusBar";
 import { UserCheck, Loader2, Shield, AlertTriangle } from "lucide-react";
-import { Doc } from "@/convex/_generated/dataModel";
 import type { SafePensioner } from "@/types/safePensioner";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";

@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import { ConvexHttpClient } from "convex/browser";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { getBiometricServiceUrl } from "@/lib/biometricService";
 
+const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
+
 export async function POST(req: NextRequest) {
-  const { userId } = await auth();
+  const { userId, getToken } = await auth();
   if (!userId)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -20,7 +25,7 @@ export async function POST(req: NextRequest) {
     imageBase64,
     imageList,
     frames, // multi-frame array for verify mode (≥5 required)
-    referenceEmbedding,
+    pensionerId,
     mode = "verify",
   } = body;
 
@@ -71,11 +76,30 @@ export async function POST(req: NextRequest) {
       { status: 400 },
     );
 
-  if (!referenceEmbedding || !Array.isArray(referenceEmbedding))
+  if (typeof pensionerId !== "string")
     return NextResponse.json(
-      { error: "No face reference — pensioner must re-enrol" },
-      { status: 422 },
+      { error: "Missing pensioner ID" },
+      { status: 400 },
     );
+
+  const convexToken = await getToken({ template: "convex" });
+  if (!convexToken)
+    return NextResponse.json({ error: "Could not verify session" }, { status: 401 });
+  convex.setAuth(convexToken);
+
+  let referenceEmbedding: unknown;
+  try {
+    const templates = await convex.query(api.biometrics.getVerificationTemplates, {
+      pensionerId: pensionerId as Id<"pensioners">,
+    });
+    referenceEmbedding = templates?.faceEncoding
+      ? JSON.parse(templates.faceEncoding)
+      : null;
+  } catch {
+    return NextResponse.json({ error: "Could not load face reference" }, { status: 403 });
+  }
+  if (!Array.isArray(referenceEmbedding))
+    return NextResponse.json({ error: "No face reference — pensioner must re-enrol" }, { status: 422 });
 
   const res = await fetch(`${speakerService}/verify/face`, {
     method: "POST",

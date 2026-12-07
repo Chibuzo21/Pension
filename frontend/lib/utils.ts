@@ -1,7 +1,6 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { formatDistanceToNow, format, differenceInDays } from "date-fns";
-import { PensionerRow } from "@/types/pensioner";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -44,7 +43,16 @@ export function verificationStatusBadge(status: string): string {
   };
   return map[status] ?? "badge-pending";
 }
-export function exportCSV(rows: PensionerRow[]) {
+type OverduePensionerRow = {
+  pensionId: string;
+  fullName: string;
+  lastMda?: string;
+  status: string;
+  biometricLevel: string;
+  lastVerification: { verificationDate: string } | null;
+};
+
+export function exportCSV(rows: OverduePensionerRow[]) {
   const headers = [
     "Pension ID",
     "Full Name",

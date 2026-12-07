@@ -11,13 +11,13 @@ import { getErrorMessage } from "@/lib/errors";
 
 type UseVoiceVerifyOptions = {
   active: boolean; // true when the voice step is shown
-  pensionerVoiceEncoding: string | undefined;
+  pensionerId: string | undefined;
   onResult: (result: ModalityResult) => void;
 };
 
 export function useVoiceVerify({
   active,
-  pensionerVoiceEncoding,
+  pensionerId,
   onResult,
 }: UseVoiceVerifyOptions) {
   const [voiceStatus, setVoiceStatus] = useState<StepStatus>("idle");
@@ -118,11 +118,7 @@ export function useVoiceVerify({
     if (!activePhrase) return;
 
     try {
-      const referenceEmbedding = pensionerVoiceEncoding
-        ? JSON.parse(pensionerVoiceEncoding)
-        : null;
-
-      if (!referenceEmbedding) {
+      if (!pensionerId) {
         toast.error("No voice reference — please re-enrol");
         setVoiceStatus("failed");
         return;
@@ -133,7 +129,7 @@ export function useVoiceVerify({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           audioBase64,
-          referenceEmbedding,
+          pensionerId,
           phraseIndex: activePhrase.index,
           mode: "verify",
         }),

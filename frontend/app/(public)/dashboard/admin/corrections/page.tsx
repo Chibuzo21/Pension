@@ -19,6 +19,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
+import { Button } from "@/components/ui/button";
+import { Id } from "@/convex/_generated/dataModel";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -106,7 +108,9 @@ function ReviewPanel({
   async function revealSensitiveValues() {
     setRevealing(true);
     try {
-      setRevealedValues(await revealReq({ requestId: request._id as any }));
+      setRevealedValues(
+        await revealReq({ requestId: request._id as Id<"correctionRequests"> }),
+      );
     } catch (err) {
       toast.error(getErrorMessage(err, "Could not reveal the identifier"));
     } finally {
@@ -128,7 +132,7 @@ function ReviewPanel({
     setActing("approve");
     try {
       await approveReq({
-        requestId: request._id as any,
+        requestId: request._id as Id<"correctionRequests">,
         reviewedByUserId: convexUserId,
         reviewNote: note.trim() || undefined,
       });
@@ -152,7 +156,7 @@ function ReviewPanel({
     setActing("reject");
     try {
       await rejectReq({
-        requestId: request._id as any,
+        requestId: request._id as Id<"correctionRequests">,
         reviewedByUserId: convexUserId,
         reviewNote: note.trim(),
       });
@@ -215,7 +219,9 @@ function ReviewPanel({
                   Current
                 </p>
                 <p className='font-mono text-[11px] text-[--muted-foreground]'>
-                  {revealedValues?.currentValue ?? request.currentValue ?? (request.valuesHidden ? "••••••••••••" : "—")}
+                  {revealedValues?.currentValue ??
+                    request.currentValue ??
+                    (request.valuesHidden ? "••••••••••••" : "—")}
                 </p>
               </div>
               <div className='px-3 py-2.5'>
@@ -228,28 +234,34 @@ function ReviewPanel({
               </div>
             </div>
           </div>
-          {request.valuesHidden && !revealedValues && isAdmin && (
+          {request?.valuesHidden && !revealedValues && isAdmin && (
             <Button
               size='sm'
               variant='outline'
               className='mt-2'
               disabled={revealing}
               onClick={revealSensitiveValues}>
-              {revealing ? <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' /> : <Eye className='mr-1.5 h-3.5 w-3.5' />}
+              {revealing ? (
+                <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' />
+              ) : (
+                <Eye className='mr-1.5 h-3.5 w-3.5' />
+              )}
               Reveal ID values for this review
             </Button>
           )}
           {request.valuesHidden && !revealedValues && !isAdmin && (
-            <p className='mt-2 text-[10px] text-muted-foreground'>Only an admin can reveal identifier values.</p>
+            <p className='mt-2 text-[10px] text-muted-foreground'>
+              Only an admin can reveal identifier values.
+            </p>
           )}
         </div>
 
         {/* Pensioner note */}
         {request.supportingNote && (
           <div>
-            <p className='sb-sec !px-0 !pt-0 mb-1'>Pensioner's note</p>
+            <p className='sb-sec !px-0 !pt-0 mb-1'>Pensioner&apos;s note</p>
             <div className='rounded-lg border border-[--mist] bg-[--smoke] px-3 py-2.5 text-[11px] text-[--muted-foreground] italic'>
-              "{request.supportingNote}"
+              &quot;{request.supportingNote}&quot;
             </div>
           </div>
         )}
@@ -307,7 +319,7 @@ function ReviewPanel({
             <div className='flex items-start gap-2 rounded-lg border border-[#fde047]/60 bg-[#fef9c3] px-3 py-2.5'>
               <AlertTriangle className='h-3 w-3 shrink-0 mt-0.5 text-[#854d0e]' />
               <p className='text-[9.5px] text-[#854d0e]'>
-                Approving will immediately update the pensioner's{" "}
+                Approving will immediately update the pensioner&apos;s{" "}
                 <strong>{FIELD_LABELS[request.field]}</strong> on record. Ensure
                 the requested value has been verified.
               </p>

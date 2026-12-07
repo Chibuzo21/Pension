@@ -3,19 +3,7 @@
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { User, Phone, Mail, MapPin } from "lucide-react";
-
-interface Pensioner {
-  fullName: string;
-  dob?: string | null;
-  nin?: string | null;
-  bvn?: string | null;
-  phone?: string | null;
-  email?: string | null;
-  address?: string | null;
-  status: string;
-  biometricLevel: string;
-  pensionId?: string | null;
-}
+import type { SafePensioner } from "@/types/safePensioner";
 
 const STATUS_STYLES: Record<string, string> = {
   active: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
@@ -53,7 +41,7 @@ function ContactRow({
   );
 }
 
-export function PersonalSummaryCard({ pensioner }: { pensioner: Pensioner }) {
+export function PersonalSummaryCard({ pensioner }: { pensioner: SafePensioner }) {
   const initials = pensioner.fullName
     .split(" ")
     .slice(0, 2)

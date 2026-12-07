@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { SafePensioner } from "@/types/safePensioner";
 import { PensionerSearch } from "@/components/adminVerify/pensionSearch";
 import { ArrowLeft } from "lucide-react";
 import { AdminVerifyFlow } from "@/components/adminVerify/adminVerifyFlow";
@@ -12,7 +12,7 @@ import { AdminVerifyFlow } from "@/components/adminVerify/adminVerifyFlow";
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function AdminAssistedVerifyPage() {
-  const [selected, setSelected] = useState<Doc<"pensioners"> | null>(null);
+  const [selected, setSelected] = useState<SafePensioner | null>(null);
 
   return (
     <div className='max-w-2xl mx-auto space-y-5 p-4'>
